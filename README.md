@@ -10,8 +10,6 @@ Built entirely with **SwiftUI**, **CoreBluetooth**, and **AVFoundation** — zer
   <img src="docs/screenshots/dark.png" alt="tone. Dark Mode" width="22%" />
   &nbsp;
   <img src="docs/screenshots/glass.png" alt="tone. Glass Theme" width="22%" />
-  &nbsp;
-  <img src="docs/screenshots/duo.png" alt="tone. Duo Theme" width="22%" />
 </p>
 
 ## Features
