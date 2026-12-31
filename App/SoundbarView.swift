@@ -2086,7 +2086,7 @@ private struct ToneSlider: View {
 
                     // Pixel-centered thumb (optically lifted 1.5 pt to balance bottom shadow)
                     Capsule()
-                        .fill(Color.white)
+                        .fill(!isGlass && colorScheme == .dark ? ink : Color.white)
                         .frame(width: thumbWidth, height: thumbHeight)
                         .shadow(color: .black.opacity(0.28), radius: 3, x: 0, y: 1.5)
                         .offset(x: thumbX, y: -1.5)
