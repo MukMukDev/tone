@@ -672,7 +672,7 @@ struct SoundbarView: View {
     private func toneRow(_ title: LocalizedStringKey, _ query: PhilipsProtocol.ToneQuery) -> some View {
         let level = model.displayedLevel(for: query)
         return ToneSlider(title: title, level: level, busy: model.busy,
-                          ink: colors.ink, track: colors.sliderTrack, muted: colors.muted,
+                          ink: colors.ink, muted: colors.muted,
                           isGlass: theme.isGlass) {
             model.setTone(query, level: $0)
         }
@@ -1969,7 +1969,6 @@ private struct ToneSlider: View {
     let level: Int?
     let busy: Bool
     let ink: Color
-    let track: Color
     let muted: Color
     var isGlass: Bool = false
     let commit: (Int) -> Void
@@ -1991,7 +1990,7 @@ private struct ToneSlider: View {
 
     private var grooveFill: Color {
         if isGlass { return Color.white.opacity(0.14) }
-        return colorScheme == .dark ? Color.black.opacity(0.45) : Color.black.opacity(0.11)
+        return colorScheme == .dark ? Color.black.opacity(0.55) : Color.black.opacity(0.11)
     }
 
     private var grooveTopShadow: Color {
@@ -2001,7 +2000,7 @@ private struct ToneSlider: View {
 
     private var grooveBottomHighlight: Color {
         if isGlass { return Color.white.opacity(0.32) }
-        return colorScheme == .dark ? Color.white.opacity(0.12) : Color.white.opacity(0.75)
+        return colorScheme == .dark ? Color.white.opacity(0.15) : Color.white.opacity(0.75)
     }
 
     var body: some View {
@@ -2027,30 +2026,11 @@ private struct ToneSlider: View {
                 let usableWidth = max(1, geo.size.width - thumbWidth)
                 let fraction = CGFloat(currentStep + 5) / 10.0
                 let thumbX = fraction * usableWidth
-                let fillWidth = thumbX + thumbWidth / 2
 
                 ZStack(alignment: .leading) {
                     // Recessed groove (inset track)
                     Capsule()
                         .fill(grooveFill)
-                        .overlay(alignment: .leading) {
-                            Group {
-                                if isGlass {
-                                    Capsule()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [Color.white.opacity(0.48), Color.white.opacity(0.85)],
-                                                startPoint: .leading,
-                                                endPoint: .trailing
-                                            )
-                                        )
-                                } else {
-                                    Capsule()
-                                        .fill(track)
-                                }
-                            }
-                            .frame(width: max(grooveHeight, fillWidth))
-                        }
                         .overlay {
                             // Inner shadow on top edge + subtle highlight on bottom edge
                             Capsule()
