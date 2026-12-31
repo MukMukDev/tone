@@ -215,6 +215,7 @@ struct SoundbarView: View {
             if activeDrawer == nil {
                 Color.clear
                     .frame(width: 24)
+                    .padding(.top, 100)
                     .contentShape(Rectangle())
                     .gesture(
                         DragGesture(minimumDistance: 20)
