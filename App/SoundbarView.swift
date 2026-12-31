@@ -1261,6 +1261,31 @@ struct SoundbarView: View {
 }
 
 #if canImport(UIKit)
+private final class HeaderScrollView: UIScrollView {
+    var leftView: UIView?
+    var rightView: UIView?
+    var currentPage: Int = 1
+    private var laidOutWidth: CGFloat = 0
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let w = bounds.width
+        let h = bounds.height
+        guard w > 0, h > 0 else { return }
+        if abs(laidOutWidth - w) > 0.5 {
+            laidOutWidth = w
+            leftView?.frame = CGRect(x: 0, y: 0, width: w, height: h)
+            rightView?.frame = CGRect(x: w, y: 0, width: w, height: h)
+            contentSize = CGSize(width: w * 2, height: h)
+            setContentOffset(CGPoint(x: CGFloat(currentPage) * w, y: 0), animated: false)
+        }
+    }
+
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        true
+    }
+}
+
 private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
     @Binding var page: Int
     let reduceMotion: Bool
@@ -1280,7 +1305,6 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
         var parent: PagedHeaderTrack
         var leftHost: UIHostingController<Left>!
         var rightHost: UIHostingController<Right>!
-        var lastWidth: CGFloat = 0
         var lastPage: Int
 
         init(_ parent: PagedHeaderTrack) {
@@ -1299,26 +1323,31 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
         private func syncPage(_ scrollView: UIScrollView) {
             let width = scrollView.bounds.width
             guard width > 0 else { return }
-            let current = Int(round(scrollView.contentOffset.x / width))
-            let clamped = max(0, min(1, current))
-            if clamped != lastPage {
-                lastPage = clamped
+            let current = max(0, min(1, Int(round(scrollView.contentOffset.x / width))))
+            if let sv = scrollView as? HeaderScrollView {
+                sv.currentPage = current
+            }
+            if current != lastPage {
+                lastPage = current
                 Haptics.selection()
-                parent.page = clamped
+                parent.page = current
             }
         }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    func makeUIView(context: Context) -> UIScrollView {
-        let scrollView = UIScrollView()
+    func makeUIView(context: Context) -> HeaderScrollView {
+        let scrollView = HeaderScrollView()
         scrollView.isPagingEnabled = true
         scrollView.showsHorizontalScrollIndicator = false
         scrollView.showsVerticalScrollIndicator = false
         scrollView.bounces = true
         scrollView.alwaysBounceVertical = false
+        scrollView.delaysContentTouches = false
+        scrollView.canCancelContentTouches = true
         scrollView.backgroundColor = .clear
+        scrollView.currentPage = page
         scrollView.delegate = context.coordinator
 
         let leftHost = UIHostingController(rootView: left)
@@ -1326,6 +1355,8 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
         let rightHost = UIHostingController(rootView: right)
         rightHost.view.backgroundColor = .clear
 
+        scrollView.leftView = leftHost.view
+        scrollView.rightView = rightHost.view
         scrollView.addSubview(leftHost.view)
         scrollView.addSubview(rightHost.view)
         context.coordinator.leftHost = leftHost
@@ -1333,44 +1364,23 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
         return scrollView
     }
 
-    func updateUIView(_ scrollView: UIScrollView, context: Context) {
+    func updateUIView(_ scrollView: HeaderScrollView, context: Context) {
         let coord = context.coordinator
         coord.parent = self
         coord.leftHost.rootView = left
         coord.rightHost.rootView = right
 
-        let width = scrollView.bounds.width
-        let height = scrollView.bounds.height
-        guard width > 0, height > 0 else {
-            DispatchQueue.main.async {
-                self.layoutPages(in: scrollView, coordinator: coord, animated: false)
-            }
-            return
-        }
-        let pageChanged = coord.lastPage != page
-        let widthChanged = abs(coord.lastWidth - width) > 0.5
-        if widthChanged {
-            layoutPages(in: scrollView, coordinator: coord, animated: false)
-        } else if pageChanged {
+        if coord.lastPage != page {
             coord.lastPage = page
-            let targetOffset = CGPoint(x: CGFloat(page) * width, y: 0)
-            DispatchQueue.main.async {
-                scrollView.setContentOffset(targetOffset, animated: !reduceMotion)
+            scrollView.currentPage = page
+            let w = scrollView.bounds.width
+            if w > 0 {
+                let target = CGPoint(x: CGFloat(page) * w, y: 0)
+                DispatchQueue.main.async {
+                    scrollView.setContentOffset(target, animated: !reduceMotion)
+                }
             }
         }
-    }
-
-    private func layoutPages(in scrollView: UIScrollView, coordinator: Coordinator, animated: Bool) {
-        let width = scrollView.bounds.width
-        let height = scrollView.bounds.height
-        guard width > 0, height > 0 else { return }
-        coordinator.lastWidth = width
-        coordinator.leftHost.view.frame = CGRect(x: 0, y: 0, width: width, height: height)
-        coordinator.rightHost.view.frame = CGRect(x: width, y: 0, width: width, height: height)
-        scrollView.contentSize = CGSize(width: width * 2, height: height)
-        let target = CGPoint(x: CGFloat(page) * width, y: 0)
-        scrollView.setContentOffset(target, animated: animated)
-        coordinator.lastPage = page
     }
 }
 #else
