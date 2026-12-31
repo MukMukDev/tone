@@ -196,7 +196,6 @@ struct SoundbarView: View {
     @State private var headerPage = 1
     @State private var signatureLit = false
     @FocusState private var renameFocused: Bool
-    @FocusState private var renameFocused: Bool
     @Namespace private var appearanceNamespace
 
     private enum Drawer: Equatable {
