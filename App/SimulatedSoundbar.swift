@@ -120,4 +120,11 @@ final class SimulatedSoundbar: SoundbarTransport {
         let transport = SimulatedSoundbar()
         return SoundbarViewModel(transport: transport, demo: transport.livingRoom)
     }
+
+    static func screenshotModel() -> SoundbarViewModel {
+        let transport = SimulatedSoundbar()
+        transport.modes[transport.livingRoom] = .night
+        transport.profiles[transport.livingRoom] = .voice
+        return SoundbarViewModel(transport: transport, demo: transport.livingRoom)
+    }
 }

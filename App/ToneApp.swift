@@ -18,7 +18,7 @@ struct ToneApp: App {
     #if canImport(CoreBluetooth)
     @StateObject private var model: SoundbarViewModel = {
         if ProcessInfo.processInfo.arguments.contains("-ToneDemo") {
-            return SimulatedSoundbar.model()
+            return SimulatedSoundbar.screenshotModel()
         }
         return SoundbarViewModel(transport: BluetoothManager(), store: DeviceStore())
     }()

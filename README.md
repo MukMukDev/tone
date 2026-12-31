@@ -5,11 +5,11 @@ A minimalist, native iPhone remote control app for the **Philips TAB5109** sound
 Built entirely with **SwiftUI**, **CoreBluetooth**, and **AVFoundation** — zero external dependencies, no account, no cloud, and instant local control.
 
 <p align="center">
-  <img src="docs/screenshots/light.png" alt="tone. Light Mode" width="22%" />
-  &nbsp;
-  <img src="docs/screenshots/dark.png" alt="tone. Dark Mode" width="22%" />
-  &nbsp;
-  <img src="docs/screenshots/glass.png" alt="tone. Glass Theme" width="22%" />
+  <img src="docs/screenshots/light.png" alt="tone. Light Mode" width="28%" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/dark.png" alt="tone. Dark Mode" width="28%" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/glass.png" alt="tone. Glass Theme" width="28%" />
 </p>
 
 ## Features
