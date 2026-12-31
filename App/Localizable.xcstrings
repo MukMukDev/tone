@@ -1,0 +1,204 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "—" : {
+
+    },
+    "+5" : {
+
+    },
+    "−5" : {
+
+    },
+    "0" : {
+
+    },
+    "APPEARANCE" : {
+
+    },
+    "Audio Format" : {
+
+    },
+    "Auto Volume" : {
+
+    },
+    "Back" : {
+
+    },
+    "Bass" : {
+
+    },
+    "Bluetooth access denied" : {
+
+    },
+    "Bluetooth is off" : {
+
+    },
+    "Bluetooth packet log" : {
+
+    },
+    "Bluetooth unavailable" : {
+
+    },
+    "Bluetooth write failed" : {
+
+    },
+    "Bluetooth write timed out" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Choose a soundbar" : {
+
+    },
+    "Connected" : {
+
+    },
+    "Connecting" : {
+
+    },
+    "Dark" : {
+
+    },
+    "DEVICES" : {
+
+    },
+    "DIAGNOSTICS" : {
+
+    },
+    "Dialogue control value: %@" : {
+
+    },
+    "Dialogue Enhancement" : {
+
+    },
+    "Done" : {
+
+    },
+    "Duo" : {
+
+    },
+    "Export Bluetooth log" : {
+
+    },
+    "Export failed" : {
+
+    },
+    "Glass" : {
+
+    },
+    "LED Light" : {
+
+    },
+    "Light" : {
+
+    },
+    "Movie" : {
+
+    },
+    "Music" : {
+
+    },
+    "NEARBY" : {
+
+    },
+    "Nightmode" : {
+
+    },
+    "No packets captured yet." : {
+
+    },
+    "No soundbar connected" : {
+
+    },
+    "Off" : {
+
+    },
+    "OK" : {
+
+    },
+    "On" : {
+
+    },
+    "Opens soundbar selection" : {
+
+    },
+    "PHILIPS TAB5109" : {
+
+    },
+    "Query source and LED" : {
+
+    },
+    "Reconnecting" : {
+
+    },
+    "Rename" : {
+
+    },
+    "Rename %@" : {
+
+    },
+    "Save" : {
+
+    },
+    "SAVED" : {
+
+    },
+    "Searching for nearby soundbars…" : {
+
+    },
+    "Searching nearby" : {
+
+    },
+    "Setting up connection" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Sound Style" : {
+
+    },
+    "Soundbar" : {
+
+    },
+    "Soundbar did not confirm the change" : {
+
+    },
+    "Soundbar name" : {
+
+    },
+    "Soundbar reported a different setting" : {
+
+    },
+    "Soundbars" : {
+
+    },
+    "Source" : {
+
+    },
+    "Stadium" : {
+
+    },
+    "Starting Bluetooth" : {
+
+    },
+    "Surround Sound" : {
+
+    },
+    "System" : {
+
+    },
+    "tone." : {
+
+    },
+    "Treble" : {
+
+    },
+    "Voice" : {
+
+    }
+  },
+  "version" : "1.0"
+}

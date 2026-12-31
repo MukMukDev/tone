@@ -1,0 +1,1393 @@
+import SwiftUI
+#if canImport(AVFoundation)
+import AVFoundation
+#endif
+#if canImport(UIKit)
+import UIKit
+#endif
+
+private enum Haptics {
+    #if canImport(AVFoundation)
+    private static let clickPlayer: AVAudioPlayer? = {
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        let sampleRate = 44_100
+        let frameCount = Int(Double(sampleRate) * 0.018) // 18 ms crisp bright click
+        var pcm = [Int16](repeating: 0, count: frameCount)
+        for i in 0..<frameCount {
+            let t = Double(i) / Double(sampleRate)
+            let attack = min(1.0, t / 0.0006)
+            let decay = exp(-t * 320.0)
+            let tone = 0.65 * sin(2.0 * .pi * 3400.0 * t)
+                + 0.35 * sin(2.0 * .pi * 5800.0 * t)
+            let sample = max(-1.0, min(1.0, tone * attack * decay * 0.9))
+            pcm[i] = Int16(sample * Double(Int16.max))
+        }
+        let dataSize = UInt32(frameCount * 2)
+        var wav = Data()
+        wav.append(contentsOf: "RIFF".utf8)
+        wav.append(withUnsafeBytes(of: (36 + dataSize).littleEndian) { Data($0) })
+        wav.append(contentsOf: "WAVEfmt ".utf8)
+        wav.append(withUnsafeBytes(of: UInt32(16).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt16(1).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt16(1).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt32(sampleRate).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt32(sampleRate * 2).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt16(2).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt16(16).littleEndian) { Data($0) })
+        wav.append(contentsOf: "data".utf8)
+        wav.append(withUnsafeBytes(of: dataSize.littleEndian) { Data($0) })
+        pcm.withUnsafeBufferPointer { buf in
+            wav.append(UnsafeBufferPointer(start: UnsafeRawPointer(buf.baseAddress!).assumingMemoryBound(to: UInt8.self),
+                                           count: Int(dataSize)))
+        }
+        let player = try? AVAudioPlayer(data: wav)
+        player?.volume = 0.85
+        player?.prepareToPlay()
+        return player
+    }()
+    #endif
+
+    static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
+        #if canImport(UIKit)
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred()
+        #endif
+    }
+
+    static func click() {
+        impact(.light)
+        #if canImport(AVFoundation)
+        if let player = clickPlayer {
+            player.currentTime = 0
+            player.play()
+        }
+        #endif
+    }
+
+    static func selection() {
+        #if canImport(UIKit)
+        let generator = UISelectionFeedbackGenerator()
+        generator.prepare()
+        generator.selectionChanged()
+        #endif
+    }
+}
+
+private enum Plex {
+    enum Face: String {
+        case regular = "IBMPlexMono-Regular"
+        case medium = "IBMPlexMono-Medium"
+        case semibold = "IBMPlexMono-SemiBold"
+        case bold = "IBMPlexMono-Bold"
+    }
+
+    static func body(_ face: Face = .regular) -> Font {
+        .custom(face.rawValue, size: 17, relativeTo: .body)
+    }
+
+    static func caption(_ face: Face = .regular) -> Font {
+        .custom(face.rawValue, size: 12, relativeTo: .caption)
+    }
+
+    static func subheadline(_ face: Face = .regular) -> Font {
+        .custom(face.rawValue, size: 15, relativeTo: .subheadline)
+    }
+
+    static func display(_ size: CGFloat) -> Font {
+        .custom(Face.regular.rawValue, fixedSize: size)
+    }
+}
+import UniformTypeIdentifiers
+
+private struct PacketLogFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.plainText] }
+    let data: Data
+
+    init(_ log: String) {
+        data = Data(log.utf8)
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        data = bytes
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+extension ListeningMode {
+    var label: LocalizedStringKey {
+        switch self {
+        case .off: "Off"
+        case .auto: "On"
+        case .night: "Nightmode"
+        }
+    }
+
+    var title: LocalizedStringKey { label }
+}
+
+struct SoundbarView: View {
+    @ObservedObject var model: SoundbarViewModel
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("tone.theme") private var theme = Theme.system
+    @ScaledMetric(relativeTo: .largeTitle) private var wordmarkSize = 40.0
+    @State private var activeDrawer: Drawer?
+    @State private var editing: SoundbarDevice?
+    @State private var exportLog: PacketLogFile?
+    @State private var exportFailed = false
+    @State private var draft = ""
+    @State private var showHeaderButtons = true
+    @FocusState private var renameFocused: Bool
+    @Namespace private var appearanceNamespace
+
+    private enum Drawer: Equatable {
+        case devices, settings, source
+    }
+
+    private var colors: ThemeTokens { theme.tokens(for: colorScheme) }
+    private var heroColors: ThemeTokens { theme.isDuo ? Theme.glassTokens : colors }
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            mainScrollView
+            if let drawer = activeDrawer {
+                drawerOverlay(drawer)
+            }
+        }
+        .font(Plex.body())
+        .allowsTightening(false)
+        .background { appBackground }
+        .foregroundStyle(colors.ink)
+        .preferredColorScheme(theme.preferredColorScheme)
+    }
+
+    @ViewBuilder
+    private var appBackground: some View {
+        if theme.isGlass {
+            GlassBackground().ignoresSafeArea()
+        } else {
+            colors.background.ignoresSafeArea()
+        }
+    }
+
+    private var mainScrollView: some View {
+        VStack(spacing: 0) {
+            stickyHeader
+            scrollContainer
+                .clipped()
+                .refreshable {
+                    await refreshAsync()
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var scrollContainer: some View {
+        let base = ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if model.connection == .ready {
+                    soundStyleSection
+                    lowerControls
+                        .padding(.horizontal, 24)
+                        .padding(.top, theme.isDuo ? 26 : 18)
+                        .padding(.bottom, 28)
+                        .frame(maxWidth: 560)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    disconnectedView
+                        .padding(.horizontal, 24)
+                        .frame(maxWidth: 560)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .background {
+                GeometryReader { geo in
+                    Color.clear.preference(
+                        key: ScrollOffsetKey.self,
+                        value: -geo.frame(in: .named("mainScroll")).minY
+                    )
+                }
+            }
+        }
+        .coordinateSpace(name: "mainScroll")
+
+        if #available(iOS 18.0, *) {
+            base.onScrollGeometryChange(for: CGFloat.self) { geo in
+                geo.contentOffset.y + geo.contentInsets.top
+            } action: { _, newOffset in
+                handleScrollOffset(newOffset)
+            }
+        } else {
+            base.onPreferenceChange(ScrollOffsetKey.self) { offset in
+                handleScrollOffset(offset)
+            }
+        }
+    }
+
+    private func handleScrollOffset(_ offset: CGFloat) {
+        let clamped = max(0, offset)
+        let shouldShow = clamped <= 10
+        if shouldShow != showHeaderButtons {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                showHeaderButtons = shouldShow
+            }
+        }
+    }
+
+    private var stickyHeader: some View {
+        header
+            .padding(.horizontal, 24)
+            .padding(.top, 10)
+            .padding(.bottom, 14)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+            .foregroundStyle(heroColors.ink)
+            .background {
+                if theme.isDuo {
+                    GlassBackground().ignoresSafeArea(edges: .top)
+                } else if !theme.isGlass {
+                    colors.background.ignoresSafeArea(edges: .top)
+                }
+            }
+            .zIndex(1)
+    }
+
+    private var soundStyleSection: some View {
+        soundStyleBlock
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, theme.isDuo ? 28 : 0)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+            .foregroundStyle(heroColors.ink)
+            .background {
+                if theme.isDuo {
+                    GlassBackground()
+                        .clipShape(
+                            UnevenRoundedRectangle(
+                                topLeadingRadius: 0,
+                                bottomLeadingRadius: 28,
+                                bottomTrailingRadius: 28,
+                                topTrailingRadius: 0,
+                                style: .continuous
+                            )
+                        )
+                }
+            }
+    }
+
+    private var soundStyleBlock: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Sound Style")
+                    .font(Plex.caption())
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let profile = model.state.profile,
+                   let index = SoundProfile.allCases.firstIndex(of: profile) {
+                    pageDots(count: SoundProfile.allCases.count, active: index, palette: heroColors)
+                }
+            }
+            .padding(.bottom, 8)
+            ZStack(alignment: .leading) {
+                if let profile = model.state.profile {
+                    SoundStyleGraph(profile: profile, tint: heroColors.ink)
+                        .frame(height: 86)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    ModeCarousel(title: "Sound Style", mode: profile) { next in
+                        Haptics.click()
+                        model.setProfile(next)
+                    }
+                    .disabled(model.connection != .ready)
+                    .allowsHitTesting(!model.busy)
+                } else {
+                    Text("—").font(Plex.display(82))
+                }
+            }
+        }
+    }
+
+    private var lowerControls: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            if let issue = model.issue {
+                Text(issue).font(.custom(Plex.Face.regular.rawValue, size: 13, relativeTo: .footnote)).foregroundStyle(colors.muted)
+            }
+            VStack(spacing: 8) {
+                autoVolumeRow
+                switchRow("Surround Sound", model.state.surround.map { $0 != .off }) {
+                    model.setSurround($0 ? .virtualX : .off)
+                }
+                switchRow("Dialogue Enhancement", switchValue(model.state.dialogueCode)) {
+                    model.setDialogue(enabled: $0)
+                }
+            }
+            if model.state.bass != nil || model.state.treble != nil {
+                dottedSeparator
+                VStack(spacing: 28) {
+                    toneRow("Bass", .bass)
+                    toneRow("Treble", .treble)
+                }
+            }
+            dottedSeparator
+            VStack(spacing: 8) {
+                switchRow("LED Light", switchValue(model.state.ledCode)) {
+                    model.setLED(enabled: $0)
+                }
+                Button {
+                    openDrawer(.source)
+                } label: {
+                    HStack(spacing: 12) {
+                        Text("Source")
+                        Spacer(minLength: 0)
+                        if let code = model.state.sourceCode {
+                            Text(verbatim: SoundbarInput(rawValue: code)?.name ?? String(format: "0x%04X", Int(code)))
+                                .fixedSize()
+                                .foregroundStyle(colors.ink)
+                        } else {
+                            Text("—")
+                                .fixedSize()
+                                .foregroundStyle(colors.muted)
+                        }
+                    }
+                    .font(Plex.body())
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.connection != .ready)
+                .allowsHitTesting(!model.busy)
+
+                HStack(spacing: 12) {
+                    Text("Audio Format")
+                    Spacer(minLength: 0)
+                    if let format = model.state.audioFormatLabel {
+                        Text(verbatim: format)
+                            .multilineTextAlignment(.trailing)
+                    } else {
+                        Text("—")
+                            .fixedSize()
+                    }
+                }
+                .font(Plex.body())
+                .foregroundStyle(colors.muted)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityElement(children: .combine)
+            }
+            footer
+        }
+    }
+
+    private var autoVolumeRow: some View {
+        let mode = model.state.listeningMode
+        return Button {
+            if let mode {
+                Haptics.click()
+                model.setMode(mode.next)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Text("Auto Volume").multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if let mode {
+                    Group {
+                        switch mode {
+                        case .off:
+                            Circle()
+                                .strokeBorder(colors.muted, lineWidth: 1.5)
+                                .frame(width: 12, height: 12)
+                        case .auto:
+                            Circle()
+                                .fill(colors.ink)
+                                .frame(width: 12, height: 12)
+                        case .night:
+                            Image(systemName: "moon.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(colors.ink)
+                        }
+                    }
+                    .frame(width: 16, height: 16, alignment: .center)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: mode)
+                } else {
+                    Text("—")
+                        .fixedSize()
+                        .foregroundStyle(colors.muted)
+                }
+            }
+            .font(Plex.body())
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(mode == nil || model.connection != .ready)
+        .allowsHitTesting(!model.busy)
+        .accessibilityLabel(Text("Auto Volume"))
+        .accessibilityValue(mode.map { Text($0.title) } ?? Text("—"))
+    }
+
+    private var disconnectedView: some View {
+        let isWorking = [.starting, .scanning, .connecting, .subscribing, .reconnecting].contains(model.connection)
+        let title: LocalizedStringKey = model.selection == nil && isWorking ? "No soundbar connected" : model.connection.title
+        return VStack(spacing: 22) {
+            PulsingStatusText(title: title, animate: isWorking && model.selection != nil)
+                .foregroundStyle(colors.ink)
+            if model.selection == nil {
+                Button {
+                    openDrawer(.devices)
+                } label: {
+                    Text("Choose a soundbar")
+                        .font(Plex.subheadline(.semibold))
+                        .padding(.horizontal, 22)
+                        .frame(minHeight: 44)
+                        .foregroundStyle(colors.background)
+                        .background(colors.ink, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 140)
+    }
+
+    @MainActor
+    private func refreshAsync() async {
+        guard model.connection == .ready, !model.busy else { return }
+        model.refresh()
+        while model.busy {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text("tone.")
+                .font(.system(size: wordmarkSize, weight: .bold, design: .rounded))
+                .allowsTightening(false)
+                .fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(heroColors.wordmark)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                deviceButton
+                Button {
+                    openDrawer(.settings)
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(heroColors.ink)
+                        .frame(width: 44, height: 44)
+                        .background(heroColors.surface, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Settings")
+            }
+            .opacity(showHeaderButtons ? 1 : 0)
+            .allowsHitTesting(showHeaderButtons)
+        }
+    }
+
+    private var deviceButton: some View {
+        Button {
+            openDrawer(.devices)
+        } label: {
+            HStack(spacing: 6) {
+                if let device = model.currentDevice {
+                    Text(device.name)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Soundbar")
+                }
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(heroColors.ink)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .frame(minHeight: 44)
+            .background(heroColors.surface, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens soundbar selection")
+    }
+
+    private var dottedSeparator: some View {
+        Canvas { context, size in
+            var path = Path()
+            path.move(to: CGPoint(x: 0, y: size.height / 2))
+            path.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+            context.stroke(
+                path,
+                with: .color(colors.line),
+                style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [0.5, 12])
+            )
+        }
+        .frame(height: 2)
+        .accessibilityHidden(true)
+    }
+
+    private func pageDots(count: Int, active: Int, palette: ThemeTokens) -> some View {
+        HStack(spacing: 5) {
+            ForEach(0..<count, id: \.self) { index in
+                Circle()
+                    .fill(index == active ? palette.ink : palette.line)
+                    .frame(width: 5, height: 5)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: active)
+        .accessibilityHidden(true)
+    }
+
+    private func toneRow(_ title: LocalizedStringKey, _ query: PhilipsProtocol.ToneQuery) -> some View {
+        let level = model.displayedLevel(for: query)
+        return ToneSlider(title: title, level: level, busy: model.busy,
+                          ink: colors.ink, track: colors.sliderTrack, muted: colors.muted) {
+            model.setTone(query, level: $0)
+        }
+        .disabled(model.connection != .ready || level == nil)
+        .allowsHitTesting(!model.busy)
+    }
+
+    private func switchValue(_ code: UInt16?) -> Bool? {
+        switch code {
+        case 1: false
+        case 2: true
+        default: nil
+        }
+    }
+
+    private func switchRow(_ title: LocalizedStringKey, _ enabled: Bool?,
+                           change: @escaping (Bool) -> Void) -> some View {
+        Button {
+            if let enabled {
+                Haptics.click()
+                change(!enabled)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Text(title).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if let enabled {
+                    Circle()
+                        .fill(enabled ? colors.ink : Color.clear)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(enabled ? colors.ink : colors.muted, lineWidth: 1.5)
+                        )
+                        .frame(width: 12, height: 12)
+                        .frame(width: 16, height: 16, alignment: .center)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: enabled)
+                } else {
+                    Text("—")
+                        .fixedSize()
+                        .foregroundStyle(colors.muted)
+                }
+            }
+            .font(Plex.body())
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(enabled == nil || model.connection != .ready)
+        .allowsHitTesting(!model.busy)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(enabled.map { $0 ? "On" : "Off" } ?? "—"))
+    }
+
+    // MARK: - Right-Side Slide-In Drawer
+
+    private func openDrawer(_ drawer: Drawer) {
+        if drawer == .devices { model.scanNearby(true) }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.9)) {
+            activeDrawer = drawer
+        }
+    }
+
+    private func closeDrawer() {
+        renameFocused = false
+        model.scanNearby(false)
+        withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.92)) {
+            activeDrawer = nil
+            editing = nil
+        }
+    }
+
+    private func drawerTitle(_ drawer: Drawer) -> LocalizedStringKey {
+        if drawer == .settings && editing != nil { return "Rename" }
+        switch drawer {
+        case .devices: return "Soundbars"
+        case .settings: return "Settings"
+        case .source: return "Source"
+        }
+    }
+
+    private func drawerOverlay(_ drawer: Drawer) -> some View {
+        let isRenamePage = drawer == .settings && editing != nil
+        return ZStack(alignment: .trailing) {
+            Color.black.opacity(0.48)
+                .ignoresSafeArea()
+                .onTapGesture { closeDrawer() }
+                .transition(.opacity)
+
+            HStack(spacing: 0) {
+                Color.clear
+                    .frame(width: 52)
+                    .contentShape(Rectangle())
+                    .onTapGesture { closeDrawer() }
+
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 28) {
+                        HStack(alignment: .center) {
+                            Text(drawerTitle(drawer))
+                                .font(.custom(Plex.Face.bold.rawValue, size: 34, relativeTo: .largeTitle))
+                                .accessibilityAddTraits(.isHeader)
+                            Spacer()
+                            Button {
+                                if isRenamePage {
+                                    renameFocused = false
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9)) {
+                                        editing = nil
+                                    }
+                                } else {
+                                    closeDrawer()
+                                }
+                            } label: {
+                                Image(systemName: isRenamePage ? "arrow.left" : "xmark")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(Color(white: 0.08))
+                                    .frame(width: 44, height: 44)
+                                    .background(Color.white, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(isRenamePage ? "Back" : "Done")
+                        }
+
+                        switch drawer {
+                        case .devices:
+                            quickDeviceList
+                        case .source:
+                            sourceDrawerList
+                        case .settings:
+                            if let device = editing {
+                                renamePage(for: device)
+                            } else {
+                                settings
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 20)
+                    .padding(.bottom, 36)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    Group {
+                        if theme.isGlass {
+                            GlassBackground()
+                                .overlay(Color.black.opacity(0.22))
+                        } else {
+                            colors.background
+                        }
+                    }
+                    .ignoresSafeArea()
+                    .shadow(color: .black.opacity(0.32), radius: 22, x: -8, y: 0)
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 24)
+                    .onEnded { drag in
+                        if drag.translation.width > 60 && abs(drag.translation.width) > abs(drag.translation.height) {
+                            if isRenamePage {
+                                renameFocused = false
+                                withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9)) {
+                                    editing = nil
+                                }
+                            } else {
+                                closeDrawer()
+                            }
+                        }
+                    }
+            )
+            .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+        }
+        .zIndex(2)
+    }
+
+    private var sourceDrawerList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(SoundbarInput.allCases, id: \.rawValue) { input in
+                let selected = input.rawValue == model.state.sourceCode
+                Button {
+                    Haptics.impact(.light)
+                    closeDrawer()
+                    model.selectInput(input)
+                } label: {
+                    HStack(spacing: 12) {
+                        Text(verbatim: input.name)
+                            .foregroundStyle(selected ? colors.ink : colors.muted)
+                        Spacer(minLength: 0)
+                        if selected {
+                            Image(systemName: "checkmark")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(colors.ink)
+                        }
+                    }
+                    .font(Plex.body())
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+
+    private var quickDeviceList: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            if !model.devices.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    sectionHeader("SAVED")
+                    ForEach(model.devices) { device in
+                        deviceRow(device, dismissOnSelect: true)
+                    }
+                }
+            }
+            let nearby = model.nearby.filter { candidate in
+                !model.devices.contains { $0.id == candidate.id }
+            }
+            if !nearby.isEmpty || model.devices.isEmpty {
+                if !model.devices.isEmpty { dottedSeparator }
+                VStack(alignment: .leading, spacing: 10) {
+                    sectionHeader("NEARBY")
+                    if nearby.isEmpty {
+                        Text(model.connection == .bluetoothOff || model.connection == .unauthorized
+                             || model.connection == .unsupported ? model.connection.title : "Searching for nearby soundbars…")
+                            .font(Plex.subheadline()).foregroundStyle(colors.muted)
+                    }
+                    ForEach(nearby) { deviceRow($0, dismissOnSelect: true) }
+                }
+            }
+        }
+    }
+
+    private func renamePage(for device: SoundbarDevice) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text(device.name + " · " + device.shortID)
+                .font(Plex.caption())
+                .foregroundStyle(colors.muted)
+
+            TextField("Soundbar name", text: $draft)
+                .textFieldStyle(.plain)
+                .font(Plex.body())
+                .focused($renameFocused)
+                .submitLabel(.done)
+                .onSubmit {
+                    model.rename(device.id, to: draft)
+                    renameFocused = false
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9)) {
+                        editing = nil
+                    }
+                }
+                .padding(.horizontal, 20)
+                .frame(minHeight: 52)
+                .background(colors.surface, in: Capsule())
+
+            HStack(spacing: 10) {
+                Spacer()
+                Button {
+                    renameFocused = false
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9)) {
+                        editing = nil
+                    }
+                } label: {
+                    Text("Cancel")
+                        .font(Plex.subheadline(.medium))
+                        .frame(minWidth: 96, minHeight: 44)
+                        .foregroundStyle(colors.ink)
+                        .background(colors.surface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                Button {
+                    model.rename(device.id, to: draft)
+                    renameFocused = false
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9)) {
+                        editing = nil
+                    }
+                } label: {
+                    Text("Save")
+                        .font(Plex.subheadline(.semibold))
+                        .frame(minWidth: 96, minHeight: 44)
+                        .foregroundStyle(colors.background)
+                        .background(colors.ink, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 4)
+        }
+        .onAppear {
+            renameFocused = true
+        }
+    }
+
+    private var footer: some View {
+        modelLabel
+            .font(Plex.caption())
+            .foregroundStyle(colors.muted)
+            .padding(.top, 8)
+    }
+
+    private var modelLabel: some View {
+        Text("PHILIPS TAB5109")
+    }
+
+    private func savedDeviceRows(dismissOnSelect: Bool) -> some View {
+        ForEach(model.devices) { device in
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .center, spacing: 12) {
+                    Button {
+                        Haptics.selection()
+                        model.select(device)
+                        if dismissOnSelect { closeDrawer() }
+                    } label: {
+                        Text(device.name)
+                            .font(Plex.body())
+                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        draft = device.alias ?? ""
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.88)) {
+                            editing = device
+                        }
+                    } label: {
+                        Text("Rename")
+                            .font(Plex.subheadline(.medium))
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 40)
+                            .foregroundStyle(colors.ink)
+                            .background(colors.surface, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Rename \(device.name)"))
+                }
+                Text(device.shortID)
+                    .font(Plex.caption())
+                    .foregroundStyle(colors.muted)
+                    .padding(.top, -4)
+            }
+        }
+    }
+
+    private func sectionHeader(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(Plex.caption())
+            .foregroundStyle(colors.muted)
+    }
+
+    private func deviceRow(_ device: SoundbarDevice, dismissOnSelect: Bool = true) -> some View {
+        Button {
+            Haptics.selection()
+            model.select(device)
+            if dismissOnSelect { closeDrawer() }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(device.name)
+                        .font(Plex.body())
+                    Spacer(minLength: 0)
+                    if model.selection == device.id {
+                        Circle()
+                            .fill(colors.ink)
+                            .frame(width: 12, height: 12)
+                            .frame(width: 16, height: 16, alignment: .center)
+                    }
+                }
+                Text(device.shortID)
+                    .font(Plex.caption())
+                    .foregroundStyle(colors.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(model.selection == device.id ? .isSelected : [])
+    }
+
+    private var settings: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("DEVICES")
+                if model.devices.isEmpty {
+                    Button {
+                        openDrawer(.devices)
+                    } label: {
+                        Text("Choose a soundbar")
+                            .font(Plex.subheadline(.medium))
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 44)
+                            .foregroundStyle(colors.ink)
+                            .background(colors.surface, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    savedDeviceRows(dismissOnSelect: false)
+                }
+            }
+
+            dottedSeparator
+
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("APPEARANCE")
+                HStack(spacing: 2) {
+                    ForEach(Theme.allCases, id: \.rawValue) { option in
+                        let isSelected = theme == option
+                        Button {
+                            Haptics.selection()
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
+                                theme = option
+                            }
+                        } label: {
+                            Text(option.title)
+                                .font(Plex.caption(isSelected ? .semibold : .regular))
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(isSelected ? colors.ink : colors.muted)
+                                .background {
+                                    if isSelected {
+                                        Capsule()
+                                            .fill(colors.surfaceSelected)
+                                            .matchedGeometryEffect(id: "appearancePill", in: appearanceNamespace)
+                                    }
+                                }
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+                .padding(4)
+                .background(colors.surface, in: Capsule())
+            }
+
+            dottedSeparator
+
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("DIAGNOSTICS")
+                Toggle("Bluetooth packet log", isOn: $model.debugEnabled)
+                    .font(Plex.body())
+                    .toggleStyle(ToneSwitch(ink: colors.ink, surface: colors.background))
+                if model.debugEnabled {
+                    Button("Query source and LED") { model.querySourceAndLight() }
+                        .disabled(model.connection != .ready || model.busy)
+                    if let source = model.state.sourceCode {
+                        Text(verbatim: String(format: "Source · %04X", Int(source)))
+                    }
+                    if let led = model.state.ledCode {
+                        Text(verbatim: String(format: "LED · %04X", Int(led)))
+                    }
+                    if let profile = model.state.profileCode {
+                        Text(verbatim: String(format: "EQ · %04X", Int(profile)))
+                            .font(Plex.caption())
+                    }
+                    if let code = model.state.dialogueCode {
+                        Text("Dialogue control value: \(String(format: "%04X", Int(code)))")
+                            .font(Plex.caption())
+                    }
+                    if let codec = model.state.audioCodec {
+                        Text(verbatim: String(format: "Audio · %04X / %04X",
+                                              Int(codec.rawValue), Int(model.state.audioChannels ?? 0)))
+                            .font(Plex.caption())
+                    }
+                    if let issue = model.issue { Text(issue) }
+                    if !model.trace.isEmpty {
+                        Button {
+                            exportLog = PacketLogFile(model.packetLog)
+                        } label: {
+                            Label("Export Bluetooth log", systemImage: "square.and.arrow.up")
+                                .font(Plex.subheadline(.medium))
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 40)
+                                .background(colors.surface, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .fileExporter(isPresented: Binding(
+                            get: { exportLog != nil },
+                            set: { if !$0 { exportLog = nil } }
+                        ), document: exportLog, contentType: .plainText, defaultFilename: "Tone-BLE") { result in
+                            if case .failure = result { exportFailed = true }
+                        }
+                        .alert("Export failed", isPresented: $exportFailed) {
+                            Button("OK", role: .cancel) {}
+                        }
+                    }
+                    if model.trace.isEmpty {
+                        Text("No packets captured yet.").foregroundStyle(colors.muted)
+                    }
+                    ForEach(Array(model.trace.enumerated()).reversed(), id: \.offset) { entry in
+                        Text(entry.element).font(Plex.caption()).textSelection(.enabled)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
+
+private struct PulsingStatusText: View {
+    let title: LocalizedStringKey
+    let animate: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if animate {
+            Text(title)
+                .font(Plex.display(38))
+                .multilineTextAlignment(.center)
+                .phaseAnimator([false, true]) { content, expanded in
+                    content.opacity(expanded ? 1.0 : 0.25)
+                } animation: { _ in
+                    .easeInOut(duration: 0.9)
+                }
+        } else {
+            Text(title)
+                .font(Plex.display(38))
+                .multilineTextAlignment(.center)
+                .opacity(0.72)
+        }
+    }
+}
+
+private struct SoundStyleGraph: View {
+    let profile: SoundProfile
+    let tint: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var curve: EQCurve {
+        switch profile {
+        case .music:
+            EQCurve(p0: 0.58, p1: 0.72, p2: 0.48, p3: 0.52, p4: 0.68, p5: 0.62)
+        case .voice:
+            EQCurve(p0: 0.25, p1: 0.34, p2: 0.68, p3: 0.84, p4: 0.56, p5: 0.28)
+        case .movie:
+            EQCurve(p0: 0.82, p1: 0.78, p2: 0.42, p3: 0.58, p4: 0.74, p5: 0.76)
+        case .stadium:
+            EQCurve(p0: 0.44, p1: 0.66, p2: 0.78, p3: 0.64, p4: 0.80, p5: 0.70)
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            EQCurveFillShape(curve: curve)
+                .fill(
+                    LinearGradient(
+                        colors: [tint.opacity(0.13), tint.opacity(0.0)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+            EQCurveStrokeShape(curve: curve)
+                .stroke(tint.opacity(0.22), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: profile)
+    }
+}
+
+private struct EQCurve: Equatable {
+    var p0, p1, p2, p3, p4, p5: CGFloat
+    var points: [CGFloat] { [p0, p1, p2, p3, p4, p5] }
+}
+
+private struct EQCurveAnimatableData: VectorArithmetic {
+    var p0, p1, p2, p3, p4, p5: Double
+
+    static var zero: Self { Self(p0: 0, p1: 0, p2: 0, p3: 0, p4: 0, p5: 0) }
+
+    static func + (lhs: Self, rhs: Self) -> Self {
+        Self(p0: lhs.p0 + rhs.p0, p1: lhs.p1 + rhs.p1, p2: lhs.p2 + rhs.p2,
+             p3: lhs.p3 + rhs.p3, p4: lhs.p4 + rhs.p4, p5: lhs.p5 + rhs.p5)
+    }
+
+    static func - (lhs: Self, rhs: Self) -> Self {
+        Self(p0: lhs.p0 - rhs.p0, p1: lhs.p1 - rhs.p1, p2: lhs.p2 - rhs.p2,
+             p3: lhs.p3 - rhs.p3, p4: lhs.p4 - rhs.p4, p5: lhs.p5 - rhs.p5)
+    }
+
+    mutating func scale(by rhs: Double) {
+        p0 *= rhs; p1 *= rhs; p2 *= rhs; p3 *= rhs; p4 *= rhs; p5 *= rhs
+    }
+
+    var magnitudeSquared: Double {
+        p0 * p0 + p1 * p1 + p2 * p2 + p3 * p3 + p4 * p4 + p5 * p5
+    }
+}
+
+private func smoothEQPath(in rect: CGRect, values: [CGFloat], closed: Bool) -> Path {
+    var path = Path()
+    guard values.count >= 2 else { return path }
+    let stepX = rect.width / CGFloat(values.count - 1)
+    let pts = values.enumerated().map { idx, val in
+        CGPoint(x: rect.minX + CGFloat(idx) * stepX,
+                y: rect.maxY - (0.12 + val * 0.76) * rect.height)
+    }
+    path.move(to: pts[0])
+    for i in 0..<(pts.count - 1) {
+        let midX = (pts[i].x + pts[i + 1].x) / 2
+        path.addCurve(
+            to: pts[i + 1],
+            control1: CGPoint(x: midX, y: pts[i].y),
+            control2: CGPoint(x: midX, y: pts[i + 1].y)
+        )
+    }
+    if closed {
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+    }
+    return path
+}
+
+private struct EQCurveStrokeShape: Shape {
+    var curve: EQCurve
+
+    var animatableData: EQCurveAnimatableData {
+        get { EQCurveAnimatableData(p0: curve.p0, p1: curve.p1, p2: curve.p2, p3: curve.p3, p4: curve.p4, p5: curve.p5) }
+        set { curve = EQCurve(p0: newValue.p0, p1: newValue.p1, p2: newValue.p2, p3: newValue.p3, p4: newValue.p4, p5: newValue.p5) }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        smoothEQPath(in: rect, values: curve.points, closed: false)
+    }
+}
+
+private struct EQCurveFillShape: Shape {
+    var curve: EQCurve
+
+    var animatableData: EQCurveAnimatableData {
+        get { EQCurveAnimatableData(p0: curve.p0, p1: curve.p1, p2: curve.p2, p3: curve.p3, p4: curve.p4, p5: curve.p5) }
+        set { curve = EQCurve(p0: newValue.p0, p1: newValue.p1, p2: newValue.p2, p3: newValue.p3, p4: newValue.p4, p5: newValue.p5) }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        smoothEQPath(in: rect, values: curve.points, closed: true)
+    }
+}
+
+private struct ToneSwitch: ToggleStyle {
+    var showLabel = true
+    let ink: Color
+    let surface: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            if showLabel { configuration.label }
+            Spacer(minLength: 12)
+            Capsule()
+                .fill(configuration.isOn ? ink : ink.opacity(0.13))
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle().fill(configuration.isOn ? surface : ink).padding(4)
+                }
+                .frame(width: 54, height: 32)
+                .frame(height: 44)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: configuration.isOn)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { configuration.isOn.toggle() }
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
+        }
+    }
+}
+
+private struct ToneSlider: View {
+    let title: LocalizedStringKey
+    let level: Int?
+    let busy: Bool
+    let ink: Color
+    let track: Color
+    let muted: Color
+    let commit: (Int) -> Void
+
+    @State private var draft: Int?
+    @State private var dragging = false
+
+    private var value: Binding<Double> {
+        Binding(
+            get: { Double(draft ?? level ?? 0) },
+            set: { position in
+                let step = Int(position.rounded())
+                if dragging {
+                    draft = step
+                } else if step != level {
+                    draft = step
+                    commit(step)
+                }
+            }
+        )
+    }
+
+    private func formatted(_ step: Int) -> String {
+        if step > 0 { return "+\(step)" }
+        if step < 0 { return "−\(abs(step))" }
+        return "0"
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text(title)
+                    .font(Plex.body())
+                Spacer(minLength: 0)
+                if let shown = draft ?? level {
+                    Text(verbatim: formatted(shown))
+                        .font(Plex.caption())
+                        .foregroundStyle(dragging ? ink : muted)
+                        .padding(.trailing, 7)
+                }
+            }
+            .padding(.bottom, 6)
+            .accessibilityHidden(true)
+            Slider(value: value, in: -5...5, step: 1) { editing in
+                dragging = editing
+                if !editing {
+                    if let draft, draft != level {
+                        commit(draft)
+                    } else {
+                        draft = nil
+                    }
+                }
+            }
+            .tint(track)
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text((draft ?? level).map { String($0) } ?? "—"))
+            .onChange(of: draft) { old, next in
+                if next != nil, next != old { Haptics.click() }
+            }
+            ZStack {
+                HStack {
+                    Text("−5")
+                    Spacer()
+                    Text("+5")
+                }
+                Text("0").font(Plex.caption(.bold))
+            }
+            .font(Plex.caption())
+            .foregroundStyle(muted)
+            .padding(.horizontal, 7)
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityHidden(true)
+        }
+        .onChange(of: level) {
+            if level == nil {
+                draft = nil
+                dragging = false
+            } else if !dragging {
+                draft = nil
+            }
+        }
+        .onChange(of: busy) {
+            if !busy, !dragging {
+                draft = nil
+            }
+        }
+    }
+}
+
+private protocol CarouselOption: Hashable {
+    var label: LocalizedStringKey { get }
+    var title: LocalizedStringKey { get }
+    var next: Self { get }
+    var previous: Self { get }
+}
+
+extension ListeningMode: CarouselOption {}
+
+private struct ModeCarousel<Option: CarouselOption>: View {
+    let title: LocalizedStringKey
+    let mode: Option
+    let choose: (Option) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var enabled
+    @GestureState private var translation: CGFloat = 0
+    @State private var forward = true
+
+    private func move(_ ahead: Bool) {
+        guard enabled else { return }
+        forward = ahead
+        choose(ahead ? mode.next : mode.previous)
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach([82, 78, 74, 70, 66, 62, 58, 54, 50, 46, 42, 38, 34, 30], id: \.self) { size in
+                ZStack(alignment: .leading) {
+                    ForEach(SoundProfile.allCases, id: \.self) { item in
+                        Text(item.label)
+                            .hidden()
+                            .accessibilityHidden(true)
+                    }
+                    Text(mode.label)
+                        .id(mode)
+                        .transition(reduceMotion ? .opacity : .push(from: forward ? .trailing : .leading))
+                }
+                .font(Plex.display(CGFloat(size)))
+                .allowsTightening(false)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: true)
+                .frame(minHeight: 86)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .offset(x: reduceMotion ? 0 : translation)
+        .clipped()
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: mode)
+        .contentShape(Rectangle())
+        .onTapGesture { move(true) }
+        .simultaneousGesture(DragGesture(minimumDistance: 12)
+            .updating($translation) { drag, offset, _ in
+                if enabled && abs(drag.translation.width) > abs(drag.translation.height) {
+                    offset = max(-32, min(32, drag.translation.width * 0.3))
+                }
+            }
+            .onEnded { drag in
+                let dx = drag.translation.width
+                guard abs(dx) >= 32, abs(dx) > abs(drag.translation.height) else { return }
+                move(dx < 0)
+            })
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(mode.title))
+        .accessibilityAdjustableAction { direction in move(direction == .increment) }
+    }
+}
+
+extension SoundProfile: CarouselOption {
+    var label: LocalizedStringKey {
+        switch self {
+        case .voice: "Voice"
+        case .music: "Music"
+        case .movie: "Movie"
+        case .stadium: "Stadium"
+        }
+    }
+
+    var title: LocalizedStringKey { label }
+}
