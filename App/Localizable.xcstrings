@@ -380,6 +380,16 @@
         }
       }
     },
+    "Show touches": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berührungen anzeigen"
+          }
+        }
+      }
+    },
     "Sound Style": {},
     "Sound string": {},
     "Soundbar": {},

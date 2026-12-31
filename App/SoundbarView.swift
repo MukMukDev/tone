@@ -190,6 +190,7 @@ struct SoundbarView: View {
     @AppStorage("tone.nightSchedule.enabled") private var nightScheduleEnabled = false
     @AppStorage("tone.nightSchedule.start") private var nightScheduleStart = 22 * 60
     @AppStorage("tone.nightSchedule.end") private var nightScheduleEnd = 7 * 60
+    @AppStorage("tone.showTouches") private var showTouches = false
     @ScaledMetric(relativeTo: .largeTitle) private var wordmarkSize = 40.0
     @State private var activeDrawer: Drawer?
     @State private var editing: SoundbarDevice?
@@ -219,7 +220,13 @@ struct SoundbarView: View {
         }
         .font(Plex.body())
         .allowsTightening(false)
-        .background { appBackground }
+        .background {
+            appBackground
+            #if canImport(UIKit)
+            TouchVisualizerBridge(enabled: showTouches)
+                .allowsHitTesting(false)
+            #endif
+        }
         .foregroundStyle(colors.ink)
         .preferredColorScheme(theme.preferredColorScheme)
         .onChange(of: scenePhase) { _, phase in
@@ -1197,6 +1204,9 @@ struct SoundbarView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 sectionHeader("DIAGNOSTICS")
+                Toggle("Show touches", isOn: $showTouches)
+                    .font(Plex.body())
+                    .toggleStyle(ToneSwitch(ink: colors.ink, surface: colors.background))
                 Toggle("Bluetooth packet log", isOn: $model.debugEnabled)
                     .font(Plex.body())
                     .toggleStyle(ToneSwitch(ink: colors.ink, surface: colors.background))
@@ -2201,3 +2211,183 @@ extension SoundProfile: CarouselOption {
 
     var title: LocalizedStringKey { label }
 }
+
+#if canImport(UIKit)
+private struct TouchVisualizerBridge: UIViewRepresentable {
+    let enabled: Bool
+
+    func makeUIView(context: Context) -> TouchVisualizerAnchorView {
+        let view = TouchVisualizerAnchorView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        view.setEnabled(enabled)
+        return view
+    }
+
+    func updateUIView(_ uiView: TouchVisualizerAnchorView, context: Context) {
+        uiView.setEnabled(enabled)
+    }
+
+    static func dismantleUIView(_ uiView: TouchVisualizerAnchorView, coordinator: ()) {
+        uiView.tearDown()
+    }
+}
+
+private final class TouchVisualizerAnchorView: UIView {
+    private var isEnabled = false
+    private weak var attachedWindow: UIWindow?
+    private var overlayView: UIView?
+    private var recognizer: TouchObserverGestureRecognizer?
+
+    func setEnabled(_ enabled: Bool) {
+        isEnabled = enabled
+        if enabled {
+            attachIfNeeded()
+        } else {
+            tearDown()
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if isEnabled {
+            attachIfNeeded()
+        } else {
+            tearDown()
+        }
+    }
+
+    private func attachIfNeeded() {
+        guard let window else { return }
+        if attachedWindow === window, recognizer != nil, overlayView != nil {
+            return
+        }
+        tearDown()
+
+        let overlay = UIView(frame: window.bounds)
+        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        overlay.isUserInteractionEnabled = false
+        overlay.backgroundColor = .clear
+        window.addSubview(overlay)
+
+        let observer = TouchObserverGestureRecognizer(overlay: overlay)
+        window.addGestureRecognizer(observer)
+
+        attachedWindow = window
+        overlayView = overlay
+        recognizer = observer
+    }
+
+    func tearDown() {
+        if let window = attachedWindow, let recognizer {
+            window.removeGestureRecognizer(recognizer)
+        }
+        recognizer?.clearAllDots()
+        overlayView?.removeFromSuperview()
+        attachedWindow = nil
+        overlayView = nil
+        recognizer = nil
+    }
+
+    deinit {
+        tearDown()
+    }
+}
+
+private final class TouchObserverGestureRecognizer: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    private weak var overlay: UIView?
+    private var dots: [ObjectIdentifier: UIView] = [:]
+
+    init(overlay: UIView) {
+        self.overlay = overlay
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+        requiresExclusiveTouchType = false
+        delegate = self
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let overlay else { return }
+        overlay.superview?.bringSubviewToFront(overlay)
+        for touch in touches {
+            let key = ObjectIdentifier(touch)
+            let dot = makeDot(at: touch.location(in: overlay))
+            overlay.addSubview(dot)
+            dots[key] = dot
+            dot.alpha = 0
+            dot.transform = CGAffineTransform(scaleX: 0.65, y: 0.65)
+            UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                dot.alpha = 1
+                dot.transform = .identity
+            }
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let overlay else { return }
+        for touch in touches {
+            let key = ObjectIdentifier(touch)
+            dots[key]?.center = touch.location(in: overlay)
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        removeDots(for: touches)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        removeDots(for: touches)
+    }
+
+    func clearAllDots() {
+        for dot in dots.values {
+            dot.removeFromSuperview()
+        }
+        dots.removeAll()
+    }
+
+    private func removeDots(for touches: Set<UITouch>) {
+        for touch in touches {
+            let key = ObjectIdentifier(touch)
+            guard let dot = dots.removeValue(forKey: key) else { continue }
+            UIView.animate(
+                withDuration: 0.22,
+                delay: 0,
+                options: [.curveEaseOut, .allowUserInteraction],
+                animations: {
+                    dot.alpha = 0
+                    dot.transform = CGAffineTransform(scaleX: 1.35, y: 1.35)
+                },
+                completion: { _ in
+                    dot.removeFromSuperview()
+                }
+            )
+        }
+    }
+
+    private func makeDot(at point: CGPoint) -> UIView {
+        let size: CGFloat = 42
+        let dot = UIView(frame: CGRect(x: 0, y: 0, width: size, height: size))
+        dot.center = point
+        dot.isUserInteractionEnabled = false
+        dot.backgroundColor = UIColor(white: 0.5, alpha: 0.28)
+        dot.layer.cornerRadius = size / 2
+        dot.layer.borderWidth = 1.5
+        dot.layer.borderColor = UIColor(white: 1.0, alpha: 0.85).cgColor
+        dot.layer.shadowColor = UIColor.black.cgColor
+        dot.layer.shadowOpacity = 0.28
+        dot.layer.shadowRadius = 4
+        dot.layer.shadowOffset = .zero
+        return dot
+    }
+}
+#endif
