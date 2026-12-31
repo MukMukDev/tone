@@ -213,26 +213,35 @@ struct SoundbarView: View {
     private var heroColors: ThemeTokens { theme.isDuo ? Theme.glassTokens : colors }
 
     var body: some View {
-        ZStack(alignment: .trailing) {
-            mainScrollView
-            if let drawer = activeDrawer {
+        mainScrollView
+            .overlay {
                 GeometryReader { geo in
                     let panelWidth = max(0, geo.size.width - 52)
                     ZStack(alignment: .trailing) {
                         Color.black.opacity(drawerVisible ? 0.48 : 0)
                             .ignoresSafeArea()
+                            .allowsHitTesting(drawerVisible)
                             .onTapGesture { closeDrawer() }
 
-                        drawerPanel(drawer, width: panelWidth)
-                            .offset(x: drawerVisible ? 0 : (reduceMotion ? 0 : panelWidth + 24))
-                            .opacity(reduceMotion ? (drawerVisible ? 1 : 0) : 1)
+                        Group {
+                            if let drawer = activeDrawer {
+                                drawerPanel(drawer, width: panelWidth)
+                            } else {
+                                Color.clear
+                                    .frame(width: panelWidth)
+                                    .frame(maxHeight: .infinity)
+                            }
+                        }
+                        .frame(width: panelWidth)
+                        .frame(maxHeight: .infinity)
+                        .offset(x: drawerVisible ? 0 : (reduceMotion ? 0 : panelWidth + 24))
+                        .opacity(reduceMotion ? (drawerVisible ? 1 : 0) : 1)
+                        .allowsHitTesting(drawerVisible)
                     }
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .trailing)
                 }
-                .zIndex(2)
             }
-        }
-        .font(Plex.body())
+            .font(Plex.body())
         .allowsTightening(false)
         .background {
             appBackground
@@ -744,16 +753,9 @@ struct SoundbarView: View {
 
     private func openDrawer(_ drawer: Drawer) {
         if drawer == .devices { model.scanNearby(true) }
-        if activeDrawer != nil && drawerVisible {
-            activeDrawer = drawer
-            return
-        }
-        drawerVisible = false
         activeDrawer = drawer
-        DispatchQueue.main.async {
-            withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.42)) {
-                drawerVisible = true
-            }
+        withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.42)) {
+            drawerVisible = true
         }
     }
 
