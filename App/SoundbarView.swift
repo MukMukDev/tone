@@ -1266,6 +1266,11 @@ private final class HeaderScrollView: UIScrollView {
     var rightView: UIView?
     var currentPage: Int = 1
     private var laidOutWidth: CGFloat = 0
+    private var displayLink: CADisplayLink?
+    private var animStartTime: CFTimeInterval = 0
+    private var animDuration: CFTimeInterval = 0.75
+    private var animStartX: CGFloat = 0
+    private var animTargetX: CGFloat = 0
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -1283,6 +1288,42 @@ private final class HeaderScrollView: UIScrollView {
 
     override func touchesShouldCancel(in view: UIView) -> Bool {
         true
+    }
+
+    func animateToPage(_ page: Int, duration: CFTimeInterval = 0.75) {
+        stopSlideAnimation()
+        let w = bounds.width
+        guard w > 0 else { return }
+        currentPage = page
+        animStartX = contentOffset.x
+        animTargetX = CGFloat(page) * w
+        guard abs(animTargetX - animStartX) > 0.5 else { return }
+        animDuration = duration
+        animStartTime = CACurrentMediaTime()
+        let link = CADisplayLink(target: self, selector: #selector(stepSlideAnimation))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    func stopSlideAnimation() {
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    @objc private func stepSlideAnimation() {
+        let elapsed = CACurrentMediaTime() - animStartTime
+        let t = min(1.0, max(0.0, elapsed / animDuration))
+        // Smooth cubic ease-in-out
+        let eased = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
+        let x = animStartX + (animTargetX - animStartX) * CGFloat(eased)
+        contentOffset = CGPoint(x: x, y: 0)
+        if t >= 1.0 {
+            stopSlideAnimation()
+        }
+    }
+
+    deinit {
+        displayLink?.invalidate()
     }
 }
 
@@ -1310,6 +1351,10 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
         init(_ parent: PagedHeaderTrack) {
             self.parent = parent
             self.lastPage = parent.page
+        }
+
+        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+            (scrollView as? HeaderScrollView)?.stopSlideAnimation()
         }
 
         func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
@@ -1373,12 +1418,8 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
         if coord.lastPage != page {
             coord.lastPage = page
             scrollView.currentPage = page
-            let w = scrollView.bounds.width
-            if w > 0 {
-                let target = CGPoint(x: CGFloat(page) * w, y: 0)
-                DispatchQueue.main.async {
-                    scrollView.setContentOffset(target, animated: !reduceMotion)
-                }
+            if scrollView.bounds.width > 0 {
+                scrollView.animateToPage(page, duration: 0.75)
             }
         }
     }
