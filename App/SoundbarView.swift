@@ -193,9 +193,9 @@ struct SoundbarView: View {
     @State private var exportFailed = false
     @State private var draft = ""
     @State private var showHeaderButtons = true
-    @State private var headerPage: Int? = 1
-    @State private var triggerHeaderHide = false
+    @State private var headerPage = 1
     @State private var signatureLit = false
+    @FocusState private var renameFocused: Bool
     @FocusState private var renameFocused: Bool
     @Namespace private var appearanceNamespace
 
@@ -255,13 +255,12 @@ struct SoundbarView: View {
         .task(id: isReadyForDisplay) {
             guard isReadyForDisplay else {
                 headerPage = 1
-                triggerHeaderHide = false
                 return
             }
             headerPage = 1
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled, activeDrawer == nil, headerPage == 1 else { return }
-            triggerHeaderHide.toggle()
+            headerPage = 0
         }
     }
 
@@ -557,68 +556,47 @@ struct SoundbarView: View {
     }
 
     private var header: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
-                    // Left page (0): pure tone. wordmark
-                    HStack(alignment: .center) {
-                        wordmark
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 24)
-                    .containerRelativeFrame(.horizontal)
-                    .id(0)
+        PagedHeaderTrack(page: $headerPage, reduceMotion: reduceMotion) {
+            // Left page (0): pure tone. wordmark
+            HStack(alignment: .center) {
+                wordmark
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } right: {
+            // Right page (1): tone. + soundbar name + burger menu
+            HStack(alignment: .center, spacing: 10) {
+                Button {
+                    openDrawer(.devices)
+                } label: {
+                    wordmark
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens soundbar selection")
 
-                    // Right page (1): tone. + soundbar name + burger menu
-                    HStack(alignment: .center, spacing: 10) {
-                        Button {
-                            openDrawer(.devices)
-                        } label: {
-                            wordmark
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens soundbar selection")
-
-                        Spacer(minLength: 8)
-                        HStack(spacing: 12) {
-                            deviceButton
-                            Button {
-                                openDrawer(.settings)
-                            } label: {
-                                Image(systemName: "line.3.horizontal")
-                                    .font(.system(size: 18, weight: .regular))
-                                    .foregroundStyle(heroColors.muted)
-                                    .frame(width: 36, height: 44, alignment: .trailing)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Settings")
-                        }
-                        .opacity(showHeaderButtons ? 1 : 0)
-                        .allowsHitTesting(showHeaderButtons)
+                Spacer(minLength: 8)
+                HStack(spacing: 12) {
+                    deviceButton
+                    Button {
+                        openDrawer(.settings)
+                    } label: {
+                        Image(systemName: "line.3.horizontal")
+                            .font(.system(size: 18, weight: .regular))
+                            .foregroundStyle(heroColors.muted)
+                            .frame(width: 36, height: 44, alignment: .trailing)
+                            .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 24)
-                    .containerRelativeFrame(.horizontal)
-                    .id(1)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Settings")
                 }
-                .scrollTargetLayout()
+                .opacity(showHeaderButtons ? 1 : 0)
+                .allowsHitTesting(showHeaderButtons)
             }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $headerPage)
-            .defaultScrollAnchor(.trailing)
-            .frame(height: 48)
-            .onChange(of: triggerHeaderHide) {
-                guard headerPage == 1, activeDrawer == nil else { return }
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.65)) {
-                    proxy.scrollTo(0, anchor: .leading)
-                }
-            }
-            .onChange(of: headerPage) { old, next in
-                if old != nil, next != nil, old != next {
-                    Haptics.selection()
-                }
-            }
+            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(height: 48)
     }
 
     private var wordmark: some View {
@@ -1214,6 +1192,151 @@ struct SoundbarView: View {
         }
     }
 }
+
+#if canImport(UIKit)
+private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
+    @Binding var page: Int
+    let reduceMotion: Bool
+    let left: Left
+    let right: Right
+
+    init(page: Binding<Int>, reduceMotion: Bool,
+         @ViewBuilder left: () -> Left,
+         @ViewBuilder right: () -> Right) {
+        _page = page
+        self.reduceMotion = reduceMotion
+        self.left = left()
+        self.right = right()
+    }
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        var parent: PagedHeaderTrack
+        var leftHost: UIHostingController<Left>!
+        var rightHost: UIHostingController<Right>!
+        var lastWidth: CGFloat = 0
+        var lastPage: Int
+
+        init(_ parent: PagedHeaderTrack) {
+            self.parent = parent
+            self.lastPage = parent.page
+        }
+
+        func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+            syncPage(scrollView)
+        }
+
+        func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+            if !decelerate { syncPage(scrollView) }
+        }
+
+        private func syncPage(_ scrollView: UIScrollView) {
+            let width = scrollView.bounds.width
+            guard width > 0 else { return }
+            let current = Int(round(scrollView.contentOffset.x / width))
+            let clamped = max(0, min(1, current))
+            if clamped != lastPage {
+                lastPage = clamped
+                Haptics.selection()
+                parent.page = clamped
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let scrollView = UIScrollView()
+        scrollView.isPagingEnabled = true
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.bounces = true
+        scrollView.alwaysBounceVertical = false
+        scrollView.backgroundColor = .clear
+        scrollView.delegate = context.coordinator
+
+        let leftHost = UIHostingController(rootView: left)
+        leftHost.view.backgroundColor = .clear
+        let rightHost = UIHostingController(rootView: right)
+        rightHost.view.backgroundColor = .clear
+
+        scrollView.addSubview(leftHost.view)
+        scrollView.addSubview(rightHost.view)
+        context.coordinator.leftHost = leftHost
+        context.coordinator.rightHost = rightHost
+        return scrollView
+    }
+
+    func updateUIView(_ scrollView: UIScrollView, context: Context) {
+        let coord = context.coordinator
+        coord.parent = self
+        coord.leftHost.rootView = left
+        coord.rightHost.rootView = right
+
+        let width = scrollView.bounds.width
+        let height = scrollView.bounds.height
+        guard width > 0, height > 0 else {
+            DispatchQueue.main.async {
+                self.layoutPages(in: scrollView, coordinator: coord, animated: false)
+            }
+            return
+        }
+        let pageChanged = coord.lastPage != page
+        let widthChanged = abs(coord.lastWidth - width) > 0.5
+        if widthChanged {
+            layoutPages(in: scrollView, coordinator: coord, animated: false)
+        } else if pageChanged {
+            coord.lastPage = page
+            let targetOffset = CGPoint(x: CGFloat(page) * width, y: 0)
+            if reduceMotion {
+                scrollView.setContentOffset(targetOffset, animated: false)
+            } else {
+                UIView.animate(
+                    withDuration: 0.72,
+                    delay: 0,
+                    usingSpringWithDamping: 0.88,
+                    initialSpringVelocity: 0,
+                    options: [.allowUserInteraction, .curveEaseInOut]
+                ) {
+                    scrollView.contentOffset = targetOffset
+                }
+            }
+        }
+    }
+
+    private func layoutPages(in scrollView: UIScrollView, coordinator: Coordinator, animated: Bool) {
+        let width = scrollView.bounds.width
+        let height = scrollView.bounds.height
+        guard width > 0, height > 0 else { return }
+        coordinator.lastWidth = width
+        coordinator.leftHost.view.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        coordinator.rightHost.view.frame = CGRect(x: width, y: 0, width: width, height: height)
+        scrollView.contentSize = CGSize(width: width * 2, height: height)
+        let target = CGPoint(x: CGFloat(page) * width, y: 0)
+        scrollView.setContentOffset(target, animated: animated)
+        coordinator.lastPage = page
+    }
+}
+#else
+private struct PagedHeaderTrack<Left: View, Right: View>: View {
+    @Binding var page: Int
+    let reduceMotion: Bool
+    let left: Left
+    let right: Right
+
+    init(page: Binding<Int>, reduceMotion: Bool,
+         @ViewBuilder left: () -> Left,
+         @ViewBuilder right: () -> Right) {
+        _page = page
+        self.reduceMotion = reduceMotion
+        self.left = left()
+        self.right = right()
+    }
+
+    var body: some View {
+        if page == 0 { left } else { right }
+    }
+}
+#endif
 
 private struct PluckableString: View {
     let tint: Color
