@@ -198,6 +198,7 @@ struct SoundbarView: View {
     @State private var draft = ""
     @State private var showHeaderButtons = true
     @State private var headerPage = 1
+    @State private var headerIsDragging = false
     @State private var signatureLit = false
     @FocusState private var renameFocused: Bool
     @Namespace private var appearanceNamespace
@@ -565,7 +566,8 @@ struct SoundbarView: View {
     }
 
     private var header: some View {
-        PagedHeaderTrack(page: $headerPage, reduceMotion: reduceMotion) {
+        let menuInteractive = headerPage == 1 && !headerIsDragging && showHeaderButtons
+        return PagedHeaderTrack(page: $headerPage, isDragging: $headerIsDragging, reduceMotion: reduceMotion) {
             // Left page (0): pure tone. wordmark
             HStack(alignment: .center) {
                 wordmark
@@ -582,6 +584,7 @@ struct SoundbarView: View {
                     wordmark
                 }
                 .buttonStyle(.plain)
+                .allowsHitTesting(menuInteractive)
                 .accessibilityHint("Opens soundbar selection")
 
                 Spacer(minLength: 8)
@@ -600,7 +603,7 @@ struct SoundbarView: View {
                     .accessibilityLabel("Settings")
                 }
                 .opacity(showHeaderButtons ? 1 : 0)
-                .allowsHitTesting(showHeaderButtons)
+                .allowsHitTesting(menuInteractive)
             }
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1330,14 +1333,16 @@ private final class HeaderScrollView: UIScrollView {
 
 private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
     @Binding var page: Int
+    @Binding var isDragging: Bool
     let reduceMotion: Bool
     let left: Left
     let right: Right
 
-    init(page: Binding<Int>, reduceMotion: Bool,
+    init(page: Binding<Int>, isDragging: Binding<Bool>, reduceMotion: Bool,
          @ViewBuilder left: () -> Left,
          @ViewBuilder right: () -> Right) {
         _page = page
+        _isDragging = isDragging
         self.reduceMotion = reduceMotion
         self.left = left()
         self.right = right()
@@ -1356,14 +1361,21 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
 
         func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
             (scrollView as? HeaderScrollView)?.stopSlideAnimation()
+            if !parent.isDragging {
+                DispatchQueue.main.async { self.parent.isDragging = true }
+            }
         }
 
         func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
             syncPage(scrollView)
+            DispatchQueue.main.async { self.parent.isDragging = false }
         }
 
         func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-            if !decelerate { syncPage(scrollView) }
+            if !decelerate {
+                syncPage(scrollView)
+                DispatchQueue.main.async { self.parent.isDragging = false }
+            }
         }
 
         private func syncPage(_ scrollView: UIScrollView) {
@@ -1428,14 +1440,16 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
 #else
 private struct PagedHeaderTrack<Left: View, Right: View>: View {
     @Binding var page: Int
+    @Binding var isDragging: Bool
     let reduceMotion: Bool
     let left: Left
     let right: Right
 
-    init(page: Binding<Int>, reduceMotion: Bool,
+    init(page: Binding<Int>, isDragging: Binding<Bool>, reduceMotion: Bool,
          @ViewBuilder left: () -> Left,
          @ViewBuilder right: () -> Right) {
         _page = page
+        _isDragging = isDragging
         self.reduceMotion = reduceMotion
         self.left = left()
         self.right = right()
