@@ -213,21 +213,6 @@ struct SoundbarView: View {
     var body: some View {
         ZStack(alignment: .trailing) {
             mainScrollView
-            if activeDrawer == nil {
-                Color.clear
-                    .frame(width: 24)
-                    .padding(.top, 100)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 20)
-                            .onEnded { drag in
-                                if drag.translation.width < -35 && abs(drag.translation.width) > abs(drag.translation.height) {
-                                    Haptics.selection()
-                                    openDrawer(.settings)
-                                }
-                            }
-                    )
-            }
             if let drawer = activeDrawer {
                 drawerOverlay(drawer)
             }
