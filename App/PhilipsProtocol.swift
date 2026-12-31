@@ -1,12 +1,12 @@
 enum SoundProfile: UInt16, CaseIterable {
-    case music = 0x01, voice = 0x02, stadium = 0x40, movie = 0x04
+    case music = 0x01, voice = 0x02, movie = 0x04, stadium = 0x40
 
     var next: Self {
         switch self {
         case .music: .voice
-        case .voice: .stadium
-        case .stadium: .movie
-        case .movie: .music
+        case .voice: .movie
+        case .movie: .stadium
+        case .stadium: .music
         }
     }
 

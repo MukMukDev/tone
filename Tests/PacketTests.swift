@@ -217,7 +217,7 @@ final class PacketTests: XCTestCase {
 
     func testProfileOrder() {
         var current = SoundProfile.music
-        for profile in [SoundProfile.voice, .stadium, .movie, .music] {
+        for profile in [SoundProfile.voice, .movie, .stadium, .music] {
             XCTAssertEqual(current.next, profile)
             XCTAssertEqual(profile.previous, current)
             current = profile

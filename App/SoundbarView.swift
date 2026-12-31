@@ -1483,16 +1483,22 @@ private final class MultiPageScrollView: UIScrollView {
         true
     }
 
-    func animateToPage(_ page: Int, duration: CFTimeInterval = 0.45) {
+    private var animCompletion: (() -> Void)?
+
+    func animateToPage(_ page: Int, duration: CFTimeInterval = 0.45, completion: (() -> Void)? = nil) {
         stopSlideAnimation()
         let w = bounds.width
         guard w > 0 else { return }
         currentPage = page
         animStartX = contentOffset.x
         animTargetX = CGFloat(page) * w
-        guard abs(animTargetX - animStartX) > 0.5 else { return }
+        guard abs(animTargetX - animStartX) > 0.5 else {
+            completion?()
+            return
+        }
         animDuration = duration
         animStartTime = CACurrentMediaTime()
+        animCompletion = completion
         let link = CADisplayLink(target: self, selector: #selector(stepSlideAnimation))
         link.add(to: .main, forMode: .common)
         displayLink = link
@@ -1501,6 +1507,7 @@ private final class MultiPageScrollView: UIScrollView {
     func stopSlideAnimation() {
         displayLink?.invalidate()
         displayLink = nil
+        animCompletion = nil
     }
 
     @objc private func stepSlideAnimation() {
@@ -1510,7 +1517,9 @@ private final class MultiPageScrollView: UIScrollView {
         let x = animStartX + (animTargetX - animStartX) * CGFloat(eased)
         contentOffset = CGPoint(x: x, y: 0)
         if t >= 1.0 {
+            let done = animCompletion
             stopSlideAnimation()
+            done?()
         }
     }
 
@@ -1554,18 +1563,22 @@ private struct SoundStylePager: UIViewRepresentable {
     let choose: (SoundProfile) -> Void
 
     private static let profiles = SoundProfile.allCases
+    // Infinite wrap-around pages: [lastClone, p0, p1, p2, p3, firstClone]
+    private static var loopProfiles: [SoundProfile] {
+        [profiles.last!] + profiles + [profiles.first!]
+    }
 
     final class Coordinator: NSObject, UIScrollViewDelegate {
         var parent: SoundStylePager
         var hosts: [UIHostingController<SoundStylePageLabel>] = []
-        var lastIndex: Int
+        var lastRealIndex: Int
 
         init(_ parent: SoundStylePager) {
             self.parent = parent
-            self.lastIndex = Self.index(of: parent.profile)
+            self.lastRealIndex = Self.realIndex(of: parent.profile)
         }
 
-        static func index(of profile: SoundProfile) -> Int {
+        static func realIndex(of profile: SoundProfile) -> Int {
             SoundStylePager.profiles.firstIndex(of: profile) ?? 0
         }
 
@@ -1584,27 +1597,51 @@ private struct SoundStylePager: UIViewRepresentable {
         private func syncPage(_ scrollView: UIScrollView) {
             let width = scrollView.bounds.width
             guard width > 0 else { return }
-            let idx = max(0, min(SoundStylePager.profiles.count - 1, Int(round(scrollView.contentOffset.x / width))))
-            if let sv = scrollView as? MultiPageScrollView {
-                sv.currentPage = idx
+            let count = SoundStylePager.profiles.count
+            let rawPage = max(0, min(count + 1, Int(round(scrollView.contentOffset.x / width))))
+            let realIndex: Int
+            let wrappedPage: Int
+            if rawPage == 0 {
+                realIndex = count - 1
+                wrappedPage = count
+            } else if rawPage == count + 1 {
+                realIndex = 0
+                wrappedPage = 1
+            } else {
+                realIndex = rawPage - 1
+                wrappedPage = rawPage
             }
-            if idx != lastIndex {
-                lastIndex = idx
-                parent.choose(SoundStylePager.profiles[idx])
+            if wrappedPage != rawPage {
+                scrollView.setContentOffset(CGPoint(x: CGFloat(wrappedPage) * width, y: 0), animated: false)
+            }
+            if let sv = scrollView as? MultiPageScrollView {
+                sv.currentPage = wrappedPage
+            }
+            if realIndex != lastRealIndex {
+                lastRealIndex = realIndex
+                parent.choose(SoundStylePager.profiles[realIndex])
             }
         }
 
         @objc func handleTap(_ recognizer: UITapGestureRecognizer) {
             guard parent.enabled, let sv = recognizer.view as? MultiPageScrollView else { return }
-            let nextIndex = (lastIndex + 1) % SoundStylePager.profiles.count
-            lastIndex = nextIndex
+            let count = SoundStylePager.profiles.count
+            let nextRealIndex = (lastRealIndex + 1) % count
+            let animateTargetPage = lastRealIndex + 2 // moves smoothly forward, even from last -> clone of first
+            let settledPage = nextRealIndex + 1
+            lastRealIndex = nextRealIndex
             if parent.reduceMotion {
-                sv.currentPage = nextIndex
-                sv.setContentOffset(CGPoint(x: CGFloat(nextIndex) * sv.bounds.width, y: 0), animated: false)
+                sv.currentPage = settledPage
+                sv.setContentOffset(CGPoint(x: CGFloat(settledPage) * sv.bounds.width, y: 0), animated: false)
             } else {
-                sv.animateToPage(nextIndex, duration: 0.45)
+                sv.animateToPage(animateTargetPage, duration: 0.42) {
+                    if animateTargetPage != settledPage {
+                        sv.currentPage = settledPage
+                        sv.setContentOffset(CGPoint(x: CGFloat(settledPage) * sv.bounds.width, y: 0), animated: false)
+                    }
+                }
             }
-            parent.choose(SoundStylePager.profiles[nextIndex])
+            parent.choose(SoundStylePager.profiles[nextRealIndex])
         }
     }
 
@@ -1621,14 +1658,14 @@ private struct SoundStylePager: UIViewRepresentable {
         scrollView.delaysContentTouches = false
         scrollView.canCancelContentTouches = true
         scrollView.backgroundColor = .clear
-        scrollView.currentPage = Coordinator.index(of: profile)
+        scrollView.currentPage = Coordinator.realIndex(of: profile) + 1
         scrollView.delegate = context.coordinator
 
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         scrollView.addGestureRecognizer(tap)
 
         var views: [UIView] = []
-        for item in Self.profiles {
+        for item in Self.loopProfiles {
             let host = UIHostingController(rootView: SoundStylePageLabel(profile: item, tint: tint))
             host.view.backgroundColor = .clear
             scrollView.addSubview(host.view)
@@ -1643,19 +1680,20 @@ private struct SoundStylePager: UIViewRepresentable {
         let coord = context.coordinator
         coord.parent = self
         scrollView.isScrollEnabled = enabled
-        for (idx, item) in Self.profiles.enumerated() where idx < coord.hosts.count {
+        for (idx, item) in Self.loopProfiles.enumerated() where idx < coord.hosts.count {
             coord.hosts[idx].rootView = SoundStylePageLabel(profile: item, tint: tint)
         }
-        let targetIndex = Coordinator.index(of: profile)
+        let targetRealIndex = Coordinator.realIndex(of: profile)
         // Wait until any in-flight BLE write finishes so the pager never snaps back to the old profile.
-        if enabled, coord.lastIndex != targetIndex {
-            coord.lastIndex = targetIndex
-            scrollView.currentPage = targetIndex
+        if enabled, coord.lastRealIndex != targetRealIndex {
+            coord.lastRealIndex = targetRealIndex
+            let targetPage = targetRealIndex + 1
+            scrollView.currentPage = targetPage
             if scrollView.bounds.width > 0 {
                 if reduceMotion {
-                    scrollView.setContentOffset(CGPoint(x: CGFloat(targetIndex) * scrollView.bounds.width, y: 0), animated: false)
+                    scrollView.setContentOffset(CGPoint(x: CGFloat(targetPage) * scrollView.bounds.width, y: 0), animated: false)
                 } else {
-                    scrollView.animateToPage(targetIndex, duration: 0.45)
+                    scrollView.animateToPage(targetPage, duration: 0.42)
                 }
             }
         }
