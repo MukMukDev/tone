@@ -218,53 +218,30 @@ struct SoundbarView: View {
     private var colors: ThemeTokens { theme.tokens(for: colorScheme) }
     private var heroColors: ThemeTokens { theme.isDuo ? Theme.glassTokens : colors }
 
-    private var drawerAnimation: Animation? {
-        guard !reduceMotion else { return nil }
-        return drawerVisible
-            ? .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.42)
-            : .timingCurve(0.32, 0.0, 0.2, 1.0, duration: 0.32)
-    }
-
     var body: some View {
         mainScrollView
             .overlay {
-                GeometryReader { geo in
-                    let panelWidth = max(0, geo.size.width - 52)
+                #if canImport(UIKit)
+                SlideInDrawerOverlay(
+                    isPresented: drawerVisible,
+                    reduceMotion: reduceMotion,
+                    onDismiss: { closeDrawer() }
+                ) {
+                    drawerContent
+                }
+                .ignoresSafeArea()
+                #else
+                if let drawer = activeDrawer {
                     ZStack(alignment: .trailing) {
                         Color.black.opacity(drawerVisible ? 0.48 : 0)
                             .ignoresSafeArea()
-                            .allowsHitTesting(drawerVisible)
                             .onTapGesture { closeDrawer() }
-                            .animation(drawerAnimation, value: drawerVisible)
-
-                        ZStack {
-                            if let drawer = activeDrawer {
-                                drawerPanel(drawer)
-                                    .transaction { $0.animation = nil }
-                            }
-                        }
-                        .frame(width: panelWidth)
-                        .frame(maxHeight: .infinity)
-                        .background {
-                            Group {
-                                if theme.isGlass {
-                                    GlassBackground()
-                                        .overlay(Color.black.opacity(0.22))
-                                } else {
-                                    colors.background
-                                }
-                            }
-                            .ignoresSafeArea(edges: [.top, .bottom])
-                        }
-                        .compositingGroup()
-                        .shadow(color: .black.opacity(0.32), radius: 22, x: -8, y: 0)
-                        .offset(x: drawerVisible ? 0 : (reduceMotion ? 0 : panelWidth + 40))
-                        .opacity(reduceMotion ? (drawerVisible ? 1 : 0) : 1)
-                        .animation(drawerAnimation, value: drawerVisible)
-                        .allowsHitTesting(drawerVisible)
+                        drawerPanel(drawer)
+                            .frame(maxWidth: 420, maxHeight: .infinity)
+                            .background(colors.background)
                     }
-                    .frame(width: geo.size.width, height: geo.size.height, alignment: .trailing)
                 }
+                #endif
             }
             .font(Plex.body())
         .allowsTightening(false)
@@ -801,6 +778,26 @@ struct SoundbarView: View {
         case .settings: return "Settings"
         case .source: return "Source"
         }
+    }
+
+    private var drawerContent: some View {
+        ZStack {
+            if theme.isGlass {
+                GlassBackground()
+                    .overlay(Color.black.opacity(0.22))
+                    .ignoresSafeArea()
+            } else {
+                colors.background
+                    .ignoresSafeArea()
+            }
+            if let drawer = activeDrawer {
+                drawerPanel(drawer)
+            }
+        }
+        .font(Plex.body())
+        .allowsTightening(false)
+        .foregroundStyle(colors.ink)
+        .preferredColorScheme(theme.preferredColorScheme)
     }
 
     private func drawerPanel(_ drawer: Drawer) -> some View {
@@ -2410,6 +2407,191 @@ private final class TouchObserverGestureRecognizer: UIGestureRecognizer, UIGestu
         dot.layer.shadowRadius = 4
         dot.layer.shadowOffset = .zero
         return dot
+    }
+}
+
+private struct SlideInDrawerOverlay<Content: View>: UIViewRepresentable {
+    let isPresented: Bool
+    let reduceMotion: Bool
+    let onDismiss: () -> Void
+    let content: Content
+
+    init(
+        isPresented: Bool,
+        reduceMotion: Bool,
+        onDismiss: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.isPresented = isPresented
+        self.reduceMotion = reduceMotion
+        self.onDismiss = onDismiss
+        self.content = content()
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onDismiss: onDismiss)
+    }
+
+    func makeUIView(context: Context) -> SlideInDrawerHostView {
+        let hostView = SlideInDrawerHostView()
+        let hostingController = UIHostingController(rootView: content)
+        hostingController.view.backgroundColor = .clear
+        hostingController.view.clipsToBounds = true
+        hostView.attach(contentView: hostingController.view, onDismiss: {
+            context.coordinator.onDismiss()
+        })
+        context.coordinator.hostingController = hostingController
+        hostView.setPresented(isPresented, animated: false)
+        return hostView
+    }
+
+    func updateUIView(_ uiView: SlideInDrawerHostView, context: Context) {
+        context.coordinator.onDismiss = onDismiss
+        context.coordinator.hostingController?.rootView = content
+        context.coordinator.hostingController?.view.layoutIfNeeded()
+        uiView.setPresented(isPresented, animated: !reduceMotion)
+    }
+
+    final class Coordinator {
+        var onDismiss: () -> Void
+        var hostingController: UIHostingController<Content>?
+
+        init(onDismiss: @escaping () -> Void) {
+            self.onDismiss = onDismiss
+        }
+    }
+}
+
+private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
+    private let leadingInset: CGFloat = 52
+    private let scrimView = UIView()
+    private let panelContainer = UIView()
+    private var contentView: UIView?
+    private var onDismiss: (() -> Void)?
+    private var isCurrentlyPresented = false
+    private var isAnimating = false
+    private var isDragging = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+
+        scrimView.backgroundColor = .black
+        scrimView.alpha = 0
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleScrimTap))
+        scrimView.addGestureRecognizer(tap)
+        addSubview(scrimView)
+
+        panelContainer.backgroundColor = .clear
+        panelContainer.layer.masksToBounds = false
+        panelContainer.layer.shadowColor = UIColor.black.cgColor
+        panelContainer.layer.shadowOpacity = 0.32
+        panelContainer.layer.shadowRadius = 22
+        panelContainer.layer.shadowOffset = CGSize(width: -8, height: 0)
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+        pan.delegate = self
+        panelContainer.addGestureRecognizer(pan)
+        addSubview(panelContainer)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func attach(contentView: UIView, onDismiss: @escaping () -> Void) {
+        self.contentView = contentView
+        self.onDismiss = onDismiss
+        contentView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        contentView.frame = panelContainer.bounds
+        panelContainer.addSubview(contentView)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        scrimView.frame = bounds
+        guard !isAnimating, !isDragging, bounds.width > 0 else { return }
+        let width = max(0, bounds.width - leadingInset)
+        let targetX = isCurrentlyPresented ? leadingInset : bounds.width + 32
+        panelContainer.frame = CGRect(x: targetX, y: 0, width: width, height: bounds.height)
+        contentView?.frame = panelContainer.bounds
+    }
+
+    func setPresented(_ presented: Bool, animated: Bool) {
+        guard presented != isCurrentlyPresented else { return }
+        isCurrentlyPresented = presented
+        isUserInteractionEnabled = presented
+
+        let width = max(0, bounds.width - leadingInset)
+        guard width > 0 else { return }
+
+        if presented {
+            // Guarantee starting position is strictly off-screen to the right before animating in
+            if panelContainer.frame.width != width || panelContainer.frame.origin.x < bounds.width {
+                panelContainer.frame = CGRect(x: bounds.width + 32, y: 0, width: width, height: bounds.height)
+                contentView?.frame = panelContainer.bounds
+                scrimView.alpha = 0
+            }
+        }
+
+        let targetX = presented ? leadingInset : bounds.width + 32
+        let targetAlpha: CGFloat = presented ? 0.48 : 0
+
+        if !animated {
+            panelContainer.frame = CGRect(x: targetX, y: 0, width: width, height: bounds.height)
+            scrimView.alpha = targetAlpha
+            return
+        }
+
+        isAnimating = true
+        let duration: TimeInterval = presented ? 0.38 : 0.28
+        let options: UIView.AnimationOptions = presented
+            ? [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]
+            : [.curveEaseInOut, .beginFromCurrentState]
+
+        UIView.animate(withDuration: duration, delay: 0, options: options) {
+            self.panelContainer.frame = CGRect(x: targetX, y: 0, width: width, height: self.bounds.height)
+            self.scrimView.alpha = targetAlpha
+        } completion: { _ in
+            self.isAnimating = false
+        }
+    }
+
+    @objc private func handleScrimTap() {
+        onDismiss?()
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+        let velocity = pan.velocity(in: self)
+        return velocity.x > 0 && abs(velocity.x) > abs(velocity.y)
+    }
+
+    @objc private func handlePan(_ pan: UIPanGestureRecognizer) {
+        let width = max(1, bounds.width - leadingInset)
+        let translation = max(0, pan.translation(in: self).x)
+        switch pan.state {
+        case .began:
+            isDragging = true
+        case .changed:
+            panelContainer.frame.origin.x = leadingInset + translation
+            let progress = min(1, translation / width)
+            scrimView.alpha = 0.48 * (1 - progress)
+        case .ended, .cancelled:
+            isDragging = false
+            let velocity = pan.velocity(in: self).x
+            if translation > width * 0.28 || velocity > 500 {
+                onDismiss?()
+            } else {
+                isAnimating = true
+                UIView.animate(withDuration: 0.26, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+                    self.panelContainer.frame.origin.x = self.leadingInset
+                    self.scrimView.alpha = 0.48
+                } completion: { _ in
+                    self.isAnimating = false
+                }
+            }
+        default:
+            break
+        }
     }
 }
 #endif
