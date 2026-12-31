@@ -8,8 +8,14 @@ import UIKit
 
 private enum Haptics {
     #if canImport(AVFoundation)
+    private static let configureSession: Void = {
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        }
+    }()
+
     private static let clickPlayer: AVAudioPlayer? = {
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        _ = configureSession
         let sampleRate = 44_100
         let frameCount = Int(Double(sampleRate) * 0.018) // 18 ms crisp bright click
         var pcm = [Int16](repeating: 0, count: frameCount)
@@ -47,7 +53,7 @@ private enum Haptics {
     }()
 
     private static let tonePlayer: AVAudioPlayer? = {
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        _ = configureSession
         let sampleRate = 44_100
         let duration = 0.48
         let frameCount = Int(Double(sampleRate) * duration)
@@ -223,18 +229,26 @@ struct SoundbarView: View {
                             .allowsHitTesting(drawerVisible)
                             .onTapGesture { closeDrawer() }
 
-                        Group {
+                        ZStack {
                             if let drawer = activeDrawer {
-                                drawerPanel(drawer, width: panelWidth)
-                            } else {
-                                Color.clear
-                                    .frame(width: panelWidth)
-                                    .frame(maxHeight: .infinity)
+                                drawerPanel(drawer)
                             }
                         }
                         .frame(width: panelWidth)
                         .frame(maxHeight: .infinity)
-                        .offset(x: drawerVisible ? 0 : (reduceMotion ? 0 : panelWidth + 24))
+                        .background {
+                            Group {
+                                if theme.isGlass {
+                                    GlassBackground()
+                                        .overlay(Color.black.opacity(0.22))
+                                } else {
+                                    colors.background
+                                }
+                            }
+                            .ignoresSafeArea(edges: [.top, .bottom])
+                            .shadow(color: .black.opacity(0.32), radius: 22, x: -8, y: 0)
+                        }
+                        .offset(x: drawerVisible ? 0 : (reduceMotion ? 0 : panelWidth + 32))
                         .opacity(reduceMotion ? (drawerVisible ? 1 : 0) : 1)
                         .allowsHitTesting(drawerVisible)
                     }
@@ -782,7 +796,7 @@ struct SoundbarView: View {
         }
     }
 
-    private func drawerPanel(_ drawer: Drawer, width: CGFloat) -> some View {
+    private func drawerPanel(_ drawer: Drawer) -> some View {
         let isRenamePage = drawer == .settings && editing != nil
         return ScrollView {
             VStack(alignment: .leading, spacing: 28) {
@@ -828,20 +842,7 @@ struct SoundbarView: View {
             .padding(.top, 20)
             .padding(.bottom, 36)
         }
-        .frame(width: width)
-        .frame(maxHeight: .infinity)
-        .background {
-            Group {
-                if theme.isGlass {
-                    GlassBackground()
-                        .overlay(Color.black.opacity(0.22))
-                } else {
-                    colors.background
-                }
-            }
-            .ignoresSafeArea(edges: [.top, .bottom])
-            .shadow(color: .black.opacity(0.32), radius: 22, x: -8, y: 0)
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gesture(
             DragGesture(minimumDistance: 24)
                 .onEnded { drag in
