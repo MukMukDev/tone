@@ -372,17 +372,19 @@ struct SoundbarView: View {
 
                 HStack(spacing: 12) {
                     Text("Audio Format")
+                        .foregroundStyle(colors.ink)
                     Spacer(minLength: 0)
                     if let format = model.state.audioFormatLabel {
                         Text(verbatim: format)
                             .multilineTextAlignment(.trailing)
+                            .foregroundStyle(colors.muted)
                     } else {
                         Text("—")
                             .fixedSize()
+                            .foregroundStyle(colors.muted)
                     }
                 }
                 .font(Plex.body())
-                .foregroundStyle(colors.muted)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .accessibilityElement(children: .combine)
             }
