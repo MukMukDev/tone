@@ -565,7 +565,8 @@ struct SoundbarView: View {
     }
 
     private var header: some View {
-        let menuInteractive = headerPage == 1 && !headerIsDragging && showHeaderButtons
+        let showMenus = isReadyForDisplay && showHeaderButtons
+        let menuInteractive = showMenus && headerPage == 1 && !headerIsDragging
         return PagedHeaderTrack(page: $headerPage, isDragging: $headerIsDragging, reduceMotion: reduceMotion) {
             // Left page (0): pure tone. wordmark
             HStack(alignment: .center) {
@@ -601,7 +602,8 @@ struct SoundbarView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Settings")
                 }
-                .opacity(showHeaderButtons ? 1 : 0)
+                .opacity(showMenus ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: showMenus)
                 .allowsHitTesting(menuInteractive)
             }
             .padding(.horizontal, 24)
