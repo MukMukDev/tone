@@ -2559,7 +2559,7 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
         onDismiss?()
     }
 
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
         let velocity = pan.velocity(in: self)
         return velocity.x > 0 && abs(velocity.x) > abs(velocity.y)
