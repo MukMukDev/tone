@@ -672,7 +672,8 @@ struct SoundbarView: View {
     private func toneRow(_ title: LocalizedStringKey, _ query: PhilipsProtocol.ToneQuery) -> some View {
         let level = model.displayedLevel(for: query)
         return ToneSlider(title: title, level: level, busy: model.busy,
-                          ink: colors.ink, track: colors.sliderTrack, muted: colors.muted) {
+                          ink: colors.ink, track: colors.sliderTrack, muted: colors.muted,
+                          isGlass: theme.isGlass) {
             model.setTone(query, level: $0)
         }
         .disabled(model.connection != .ready || level == nil)
@@ -1970,6 +1971,7 @@ private struct ToneSlider: View {
     let ink: Color
     let track: Color
     let muted: Color
+    var isGlass: Bool = false
     let commit: (Int) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -1988,15 +1990,18 @@ private struct ToneSlider: View {
     }
 
     private var grooveFill: Color {
-        colorScheme == .dark ? Color.black.opacity(0.45) : Color.black.opacity(0.11)
+        if isGlass { return Color.white.opacity(0.14) }
+        return colorScheme == .dark ? Color.black.opacity(0.45) : Color.black.opacity(0.11)
     }
 
     private var grooveTopShadow: Color {
-        colorScheme == .dark ? Color.black.opacity(0.75) : Color.black.opacity(0.28)
+        if isGlass { return Color.black.opacity(0.28) }
+        return colorScheme == .dark ? Color.black.opacity(0.75) : Color.black.opacity(0.28)
     }
 
     private var grooveBottomHighlight: Color {
-        colorScheme == .dark ? Color.white.opacity(0.12) : Color.white.opacity(0.75)
+        if isGlass { return Color.white.opacity(0.32) }
+        return colorScheme == .dark ? Color.white.opacity(0.12) : Color.white.opacity(0.75)
     }
 
     var body: some View {
@@ -2029,9 +2034,22 @@ private struct ToneSlider: View {
                     Capsule()
                         .fill(grooveFill)
                         .overlay(alignment: .leading) {
-                            Capsule()
-                                .fill(track)
-                                .frame(width: max(grooveHeight, fillWidth))
+                            Group {
+                                if isGlass {
+                                    Capsule()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [Color.white.opacity(0.48), Color.white.opacity(0.85)],
+                                                startPoint: .leading,
+                                                endPoint: .trailing
+                                            )
+                                        )
+                                } else {
+                                    Capsule()
+                                        .fill(track)
+                                }
+                            }
+                            .frame(width: max(grooveHeight, fillWidth))
                         }
                         .overlay {
                             // Inner shadow on top edge + subtle highlight on bottom edge
