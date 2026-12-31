@@ -194,6 +194,7 @@ struct SoundbarView: View {
     @State private var draft = ""
     @State private var showHeaderButtons = true
     @State private var headerPage: Int? = 1
+    @State private var triggerHeaderHide = false
     @State private var signatureLit = false
     @FocusState private var renameFocused: Bool
     @Namespace private var appearanceNamespace
@@ -254,14 +255,13 @@ struct SoundbarView: View {
         .task(id: isReadyForDisplay) {
             guard isReadyForDisplay else {
                 headerPage = 1
+                triggerHeaderHide = false
                 return
             }
             headerPage = 1
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled, activeDrawer == nil, headerPage == 1 else { return }
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) {
-                headerPage = 0
-            }
+            triggerHeaderHide.toggle()
         }
     }
 
@@ -557,58 +557,66 @@ struct SoundbarView: View {
     }
 
     private var header: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) {
-                // Left page (0): pure tone. wordmark
-                HStack(alignment: .center) {
-                    wordmark
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 24)
-                .containerRelativeFrame(.horizontal)
-                .id(0)
-
-                // Right page (1): tone. + soundbar name + burger menu
-                HStack(alignment: .center, spacing: 10) {
-                    Button {
-                        openDrawer(.devices)
-                    } label: {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    // Left page (0): pure tone. wordmark
+                    HStack(alignment: .center) {
                         wordmark
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Opens soundbar selection")
+                    .padding(.horizontal, 24)
+                    .containerRelativeFrame(.horizontal)
+                    .id(0)
 
-                    Spacer(minLength: 8)
-                    HStack(spacing: 12) {
-                        deviceButton
+                    // Right page (1): tone. + soundbar name + burger menu
+                    HStack(alignment: .center, spacing: 10) {
                         Button {
-                            openDrawer(.settings)
+                            openDrawer(.devices)
                         } label: {
-                            Image(systemName: "line.3.horizontal")
-                                .font(.system(size: 18, weight: .regular))
-                                .foregroundStyle(heroColors.muted)
-                                .frame(width: 36, height: 44, alignment: .trailing)
-                                .contentShape(Rectangle())
+                            wordmark
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Settings")
+                        .accessibilityHint("Opens soundbar selection")
+
+                        Spacer(minLength: 8)
+                        HStack(spacing: 12) {
+                            deviceButton
+                            Button {
+                                openDrawer(.settings)
+                            } label: {
+                                Image(systemName: "line.3.horizontal")
+                                    .font(.system(size: 18, weight: .regular))
+                                    .foregroundStyle(heroColors.muted)
+                                    .frame(width: 36, height: 44, alignment: .trailing)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Settings")
+                        }
+                        .opacity(showHeaderButtons ? 1 : 0)
+                        .allowsHitTesting(showHeaderButtons)
                     }
-                    .opacity(showHeaderButtons ? 1 : 0)
-                    .allowsHitTesting(showHeaderButtons)
+                    .padding(.horizontal, 24)
+                    .containerRelativeFrame(.horizontal)
+                    .id(1)
                 }
-                .padding(.horizontal, 24)
-                .containerRelativeFrame(.horizontal)
-                .id(1)
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
-        }
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $headerPage)
-        .defaultScrollAnchor(.trailing)
-        .frame(height: 48)
-        .onChange(of: headerPage) { old, next in
-            if old != nil, next != nil, old != next {
-                Haptics.selection()
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $headerPage)
+            .defaultScrollAnchor(.trailing)
+            .frame(height: 48)
+            .onChange(of: triggerHeaderHide) {
+                guard headerPage == 1, activeDrawer == nil else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.65)) {
+                    proxy.scrollTo(0, anchor: .leading)
+                }
+            }
+            .onChange(of: headerPage) { old, next in
+                if old != nil, next != nil, old != next {
+                    Haptics.selection()
+                }
             }
         }
     }
