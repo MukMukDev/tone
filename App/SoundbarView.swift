@@ -214,8 +214,17 @@ struct SoundbarView: View {
     var body: some View {
         ZStack(alignment: .trailing) {
             mainScrollView
+            if activeDrawer != nil {
+                Color.black.opacity(0.48)
+                    .ignoresSafeArea()
+                    .onTapGesture { closeDrawer() }
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
             if let drawer = activeDrawer {
-                drawerOverlay(drawer)
+                drawerPanel(drawer)
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                    .zIndex(2)
             }
         }
         .font(Plex.body())
@@ -730,7 +739,7 @@ struct SoundbarView: View {
 
     private func openDrawer(_ drawer: Drawer) {
         if drawer == .devices { model.scanNearby(true) }
-        withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.9)) {
+        withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.42)) {
             activeDrawer = drawer
         }
     }
@@ -738,7 +747,7 @@ struct SoundbarView: View {
     private func closeDrawer() {
         renameFocused = false
         model.scanNearby(false)
-        withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.92)) {
+        withAnimation(reduceMotion ? nil : .timingCurve(0.32, 0.0, 0.2, 1.0, duration: 0.32)) {
             activeDrawer = nil
             editing = nil
         }
@@ -753,96 +762,87 @@ struct SoundbarView: View {
         }
     }
 
-    private func drawerOverlay(_ drawer: Drawer) -> some View {
+    private func drawerPanel(_ drawer: Drawer) -> some View {
         let isRenamePage = drawer == .settings && editing != nil
-        return ZStack(alignment: .trailing) {
-            Color.black.opacity(0.48)
-                .ignoresSafeArea()
+        return HStack(spacing: 0) {
+            Color.clear
+                .frame(width: 52)
+                .contentShape(Rectangle())
                 .onTapGesture { closeDrawer() }
-                .transition(.opacity)
 
-            HStack(spacing: 0) {
-                Color.clear
-                    .frame(width: 52)
-                    .contentShape(Rectangle())
-                    .onTapGesture { closeDrawer() }
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 28) {
-                        HStack(alignment: .center) {
-                            Text(drawerTitle(drawer))
-                                .font(.custom(Plex.Face.bold.rawValue, size: 34, relativeTo: .largeTitle))
-                                .accessibilityAddTraits(.isHeader)
-                            Spacer()
-                            Button {
-                                if isRenamePage {
-                                    renameFocused = false
-                                    withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9)) {
-                                        editing = nil
-                                    }
-                                } else {
-                                    closeDrawer()
-                                }
-                            } label: {
-                                Image(systemName: isRenamePage ? "arrow.left" : "xmark")
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(Color(white: 0.08))
-                                    .frame(width: 44, height: 44)
-                                    .background(Color.white, in: Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(isRenamePage ? "Back" : "Done")
-                        }
-
-                        switch drawer {
-                        case .devices:
-                            quickDeviceList
-                        case .source:
-                            sourceDrawerList
-                        case .settings:
-                            if let device = editing {
-                                renamePage(for: device)
-                            } else {
-                                settings
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 20)
-                    .padding(.bottom, 36)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
-                    Group {
-                        if theme.isGlass {
-                            GlassBackground()
-                                .overlay(Color.black.opacity(0.22))
-                        } else {
-                            colors.background
-                        }
-                    }
-                    .ignoresSafeArea()
-                    .shadow(color: .black.opacity(0.32), radius: 22, x: -8, y: 0)
-                }
-            }
-            .gesture(
-                DragGesture(minimumDistance: 24)
-                    .onEnded { drag in
-                        if drag.translation.width > 60 && abs(drag.translation.width) > abs(drag.translation.height) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    HStack(alignment: .center) {
+                        Text(drawerTitle(drawer))
+                            .font(.custom(Plex.Face.bold.rawValue, size: 34, relativeTo: .largeTitle))
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Button {
                             if isRenamePage {
                                 renameFocused = false
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9)) {
+                                withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.34)) {
                                     editing = nil
                                 }
                             } else {
                                 closeDrawer()
                             }
+                        } label: {
+                            Image(systemName: isRenamePage ? "arrow.left" : "xmark")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Color(white: 0.08))
+                                .frame(width: 44, height: 44)
+                                .background(Color.white, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isRenamePage ? "Back" : "Done")
+                    }
+
+                    switch drawer {
+                    case .devices:
+                        quickDeviceList
+                    case .source:
+                        sourceDrawerList
+                    case .settings:
+                        if let device = editing {
+                            renamePage(for: device)
+                        } else {
+                            settings
                         }
                     }
-            )
-            .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 20)
+                .padding(.bottom, 36)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                Group {
+                    if theme.isGlass {
+                        GlassBackground()
+                            .overlay(Color.black.opacity(0.22))
+                    } else {
+                        colors.background
+                    }
+                }
+                .ignoresSafeArea()
+                .shadow(color: .black.opacity(0.32), radius: 22, x: -8, y: 0)
+            }
         }
-        .zIndex(2)
+        .gesture(
+            DragGesture(minimumDistance: 24)
+                .onEnded { drag in
+                    if drag.translation.width > 60 && abs(drag.translation.width) > abs(drag.translation.height) {
+                        if isRenamePage {
+                            renameFocused = false
+                            withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.34)) {
+                                editing = nil
+                            }
+                        } else {
+                            closeDrawer()
+                        }
+                    }
+                }
+        )
     }
 
     private var sourceDrawerList: some View {
