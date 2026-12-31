@@ -2447,9 +2447,9 @@ private struct SlideInDrawerOverlay<Content: View>: UIViewRepresentable {
 
     func updateUIView(_ uiView: SlideInDrawerHostView, context: Context) {
         context.coordinator.onDismiss = onDismiss
-        context.coordinator.hostingController?.rootView = content
-        context.coordinator.hostingController?.view.layoutIfNeeded()
-        uiView.setPresented(isPresented, animated: !reduceMotion)
+        uiView.setPresented(isPresented, animated: true) {
+            context.coordinator.hostingController?.rootView = content
+        }
     }
 
     final class Coordinator {
@@ -2491,6 +2491,7 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
         scrimView.addGestureRecognizer(tap)
         addSubview(scrimView)
 
+        panelContainer.isHidden = true
         panelContainer.backgroundColor = .clear
         panelContainer.layer.masksToBounds = false
         panelContainer.layer.shadowColor = UIColor.black.cgColor
@@ -2520,50 +2521,77 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         scrimView.frame = bounds
-        guard displayLink == nil, !isDragging, bounds.width > 0 else { return }
-        let width = max(0, bounds.width - leadingInset)
-        let targetX = isCurrentlyPresented ? leadingInset : bounds.width + 32
-        panelContainer.frame = CGRect(x: targetX, y: 0, width: width, height: bounds.height)
-        contentView?.frame = panelContainer.bounds
+        guard bounds.width > leadingInset, bounds.height > 0 else { return }
+        UIView.performWithoutAnimation {
+            // The panel always occupies its open layout. Only its translation changes.
+            let size = CGSize(width: bounds.width - leadingInset, height: bounds.height)
+            panelContainer.bounds = CGRect(origin: .zero, size: size)
+            panelContainer.center = CGPoint(x: leadingInset + size.width / 2, y: bounds.midY)
+            contentView?.frame = panelContainer.bounds
+            if displayLink == nil && !isDragging {
+                movePanel(to: isCurrentlyPresented ? leadingInset : closedX)
+            }
+        }
+        if pendingPresentation {
+            pendingPresentation = false
+            presentFromRight(animated: animatePresentation)
+        }
     }
 
-    func setPresented(_ presented: Bool, animated: Bool) {
-        guard presented != isCurrentlyPresented else { return }
-        isCurrentlyPresented = presented
-        isUserInteractionEnabled = presented
+    private var closedX: CGFloat { bounds.width + 32 }
+    private var pendingPresentation = false
+    private var animatePresentation = false
 
-        let width = max(0, bounds.width - leadingInset)
-        guard width > 0 else { return }
+    private func movePanel(to x: CGFloat) {
+        panelContainer.transform = CGAffineTransform(translationX: x - leadingInset, y: 0)
+    }
 
-        stopAnimation()
-
-        if presented {
-            // Guarantee starting position is strictly off-screen to the right before animating in
-            panelContainer.frame = CGRect(x: bounds.width + 32, y: 0, width: width, height: bounds.height)
-            contentView?.frame = panelContainer.bounds
-            scrimView.alpha = 0
-        }
-
-        let targetX = presented ? leadingInset : bounds.width + 32
-        let targetAlpha: CGFloat = presented ? 0.48 : 0
-
-        if !animated {
-            panelContainer.frame = CGRect(x: targetX, y: 0, width: width, height: bounds.height)
-            scrimView.alpha = targetAlpha
+    func setPresented(_ presented: Bool, animated: Bool, updateContent: () -> Void = {}) {
+        guard presented != isCurrentlyPresented else {
+            updateContent()
             return
         }
+        stopAnimation()
+        isCurrentlyPresented = presented
+        isUserInteractionEnabled = presented
+        pendingPresentation = false
 
-        startAnimation(
-            toX: targetX,
-            alpha: targetAlpha,
-            duration: presented ? 0.42 : 0.30,
-            easeOutOnly: presented
-        )
+        if presented {
+            panelContainer.isHidden = true
+            movePanel(to: closedX)
+            scrimView.alpha = 0
+            updateContent()
+            animatePresentation = animated
+            pendingPresentation = true
+            setNeedsLayout()
+        } else {
+            updateContent()
+            if animated && !panelContainer.isHidden {
+                startAnimation(toX: closedX, alpha: 0, duration: 0.30, easeOutOnly: false)
+            } else {
+                movePanel(to: closedX)
+                scrimView.alpha = 0
+                panelContainer.isHidden = true
+            }
+        }
+    }
+
+    private func presentFromRight(animated: Bool) {
+        UIView.performWithoutAnimation {
+            movePanel(to: animated ? closedX : leadingInset)
+            contentView?.layoutIfNeeded()
+            panelContainer.isHidden = false
+        }
+        guard animated else {
+            scrimView.alpha = 0.48
+            return
+        }
+        startAnimation(toX: leadingInset, alpha: 0.48, duration: 0.42, easeOutOnly: true)
     }
 
     private func startAnimation(toX: CGFloat, alpha: CGFloat, duration: CFTimeInterval, easeOutOnly: Bool) {
         stopAnimation()
-        animStartX = panelContainer.frame.origin.x
+        animStartX = leadingInset + panelContainer.transform.tx
         animTargetX = toX
         animStartAlpha = scrimView.alpha
         animTargetAlpha = alpha
@@ -2593,9 +2621,10 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
         }
         let x = animStartX + (animTargetX - animStartX) * CGFloat(eased)
         let a = animStartAlpha + (animTargetAlpha - animStartAlpha) * CGFloat(eased)
-        panelContainer.frame.origin.x = x
+        movePanel(to: x)
         scrimView.alpha = a
         if t >= 1.0 {
+            panelContainer.isHidden = !isCurrentlyPresented
             stopAnimation()
         }
     }
@@ -2618,7 +2647,7 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
             stopAnimation()
             isDragging = true
         case .changed:
-            panelContainer.frame.origin.x = leadingInset + translation
+            movePanel(to: leadingInset + translation)
             let progress = min(1, translation / width)
             scrimView.alpha = 0.48 * (1 - progress)
         case .ended, .cancelled:
