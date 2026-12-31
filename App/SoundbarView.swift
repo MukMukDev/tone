@@ -45,6 +45,45 @@ private enum Haptics {
         player?.prepareToPlay()
         return player
     }()
+
+    private static let tonePlayer: AVAudioPlayer? = {
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
+        let sampleRate = 44_100
+        let duration = 0.48
+        let frameCount = Int(Double(sampleRate) * duration)
+        var pcm = [Int16](repeating: 0, count: frameCount)
+        for i in 0..<frameCount {
+            let t = Double(i) / Double(sampleRate)
+            let attack = min(1.0, t / 0.045)
+            let release = t > 0.14 ? exp(-(t - 0.14) * 9.5) : 1.0
+            let wave = 0.88 * sin(2.0 * .pi * 440.0 * t)
+                + 0.12 * sin(2.0 * .pi * 880.0 * t)
+            let sample = max(-1.0, min(1.0, wave * attack * release * 0.42))
+            pcm[i] = Int16(sample * Double(Int16.max))
+        }
+        let dataSize = UInt32(frameCount * 2)
+        var wav = Data()
+        wav.append(contentsOf: "RIFF".utf8)
+        wav.append(withUnsafeBytes(of: (36 + dataSize).littleEndian) { Data($0) })
+        wav.append(contentsOf: "WAVEfmt ".utf8)
+        wav.append(withUnsafeBytes(of: UInt32(16).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt16(1).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt16(1).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt32(sampleRate).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt32(sampleRate * 2).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt16(2).littleEndian) { Data($0) })
+        wav.append(withUnsafeBytes(of: UInt16(16).littleEndian) { Data($0) })
+        wav.append(contentsOf: "data".utf8)
+        wav.append(withUnsafeBytes(of: dataSize.littleEndian) { Data($0) })
+        pcm.withUnsafeBufferPointer { buf in
+            wav.append(UnsafeBufferPointer(start: UnsafeRawPointer(buf.baseAddress!).assumingMemoryBound(to: UInt8.self),
+                                           count: Int(dataSize)))
+        }
+        let player = try? AVAudioPlayer(data: wav)
+        player?.volume = 0.7
+        player?.prepareToPlay()
+        return player
+    }()
     #endif
 
     static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
@@ -59,6 +98,16 @@ private enum Haptics {
         impact(.light)
         #if canImport(AVFoundation)
         if let player = clickPlayer {
+            player.currentTime = 0
+            player.play()
+        }
+        #endif
+    }
+
+    static func referenceTone() {
+        impact(.soft)
+        #if canImport(AVFoundation)
+        if let player = tonePlayer {
             player.currentTime = 0
             player.play()
         }
@@ -144,6 +193,7 @@ struct SoundbarView: View {
     @State private var exportFailed = false
     @State private var draft = ""
     @State private var showHeaderButtons = true
+    @State private var signatureLit = false
     @FocusState private var renameFocused: Bool
     @Namespace private var appearanceNamespace
 
@@ -157,6 +207,20 @@ struct SoundbarView: View {
     var body: some View {
         ZStack(alignment: .trailing) {
             mainScrollView
+            if activeDrawer == nil {
+                Color.clear
+                    .frame(width: 24)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 20)
+                            .onEnded { drag in
+                                if drag.translation.width < -35 && abs(drag.translation.width) > abs(drag.translation.height) {
+                                    Haptics.selection()
+                                    openDrawer(.settings)
+                                }
+                            }
+                    )
+            }
             if let drawer = activeDrawer {
                 drawerOverlay(drawer)
             }
@@ -482,23 +546,30 @@ struct SoundbarView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
-            Text("tone.")
-                .font(.system(size: wordmarkSize, weight: .bold, design: .rounded))
-                .allowsTightening(false)
-                .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(heroColors.wordmark)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            HStack(spacing: 8) {
+            Button {
+                openDrawer(.devices)
+            } label: {
+                Text("tone.")
+                    .font(.system(size: wordmarkSize, weight: .bold, design: .rounded))
+                    .allowsTightening(false)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(heroColors.wordmark)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens soundbar selection")
+
+            Spacer(minLength: 8)
+            HStack(spacing: 12) {
                 deviceButton
                 Button {
                     openDrawer(.settings)
                 } label: {
                     Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(heroColors.ink)
-                        .frame(width: 44, height: 44)
-                        .background(heroColors.surface, in: Circle())
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundStyle(heroColors.muted)
+                        .frame(width: 36, height: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Settings")
@@ -512,23 +583,18 @@ struct SoundbarView: View {
         Button {
             openDrawer(.devices)
         } label: {
-            HStack(spacing: 6) {
+            Group {
                 if let device = model.currentDevice {
                     Text(device.name)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
                 } else {
                     Text("Soundbar")
                 }
-                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
             }
             .font(Plex.caption(.regular))
-            .foregroundStyle(heroColors.ink)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
+            .foregroundStyle(heroColors.muted)
             .frame(minHeight: 44)
-            .background(heroColors.surface, in: Capsule())
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens soundbar selection")
@@ -852,15 +918,41 @@ struct SoundbarView: View {
         }
     }
 
-    private var footer: some View {
-        modelLabel
-            .font(Plex.caption())
-            .foregroundStyle(colors.muted)
-            .padding(.top, 8)
+    private var signatureText: String {
+        if model.state.listeningMode == .night {
+            return "quiet hours."
+        }
+        let hour = Calendar.current.component(.hour, from: Date())
+        switch hour {
+        case 5..<11: return "good morning."
+        case 11..<18: return "made for listening."
+        case 18..<22: return "good evening."
+        default: return "late night listening."
+        }
     }
 
-    private var modelLabel: some View {
-        Text("PHILIPS TAB5109")
+    private var footer: some View {
+        Button {
+            Haptics.referenceTone()
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
+                signatureLit = true
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) {
+                    signatureLit = false
+                }
+            }
+        } label: {
+            Text(verbatim: signatureText)
+                .font(Plex.caption())
+                .foregroundStyle(signatureLit ? colors.ink : colors.muted.opacity(0.65))
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 20)
+        .accessibilityLabel(Text(signatureText))
+        .accessibilityHint("Plays a 440 Hz reference tone")
     }
 
     private func savedDeviceRows(dismissOnSelect: Bool) -> some View {
