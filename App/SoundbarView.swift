@@ -193,7 +193,7 @@ struct SoundbarView: View {
     @State private var exportFailed = false
     @State private var draft = ""
     @State private var showHeaderButtons = true
-    @State private var headerPage = 1
+    @State private var headerPage: Int? = 1
     @State private var signatureLit = false
     @FocusState private var renameFocused: Bool
     @Namespace private var appearanceNamespace
@@ -556,50 +556,58 @@ struct SoundbarView: View {
     }
 
     private var header: some View {
-        TabView(selection: $headerPage) {
-            // Left page (0): pure tone. wordmark
-            HStack(alignment: .center) {
-                wordmark
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 24)
-            .tag(0)
-
-            // Right page (1): tone. + soundbar name + burger menu
-            HStack(alignment: .center, spacing: 10) {
-                Button {
-                    openDrawer(.devices)
-                } label: {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 0) {
+                // Left page (0): pure tone. wordmark
+                HStack(alignment: .center) {
                     wordmark
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens soundbar selection")
+                .padding(.horizontal, 24)
+                .containerRelativeFrame(.horizontal)
+                .id(0)
 
-                Spacer(minLength: 8)
-                HStack(spacing: 12) {
-                    deviceButton
+                // Right page (1): tone. + soundbar name + burger menu
+                HStack(alignment: .center, spacing: 10) {
                     Button {
-                        openDrawer(.settings)
+                        openDrawer(.devices)
                     } label: {
-                        Image(systemName: "line.3.horizontal")
-                            .font(.system(size: 18, weight: .regular))
-                            .foregroundStyle(heroColors.muted)
-                            .frame(width: 36, height: 44, alignment: .trailing)
-                            .contentShape(Rectangle())
+                        wordmark
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Settings")
+                    .accessibilityHint("Opens soundbar selection")
+
+                    Spacer(minLength: 8)
+                    HStack(spacing: 12) {
+                        deviceButton
+                        Button {
+                            openDrawer(.settings)
+                        } label: {
+                            Image(systemName: "line.3.horizontal")
+                                .font(.system(size: 18, weight: .regular))
+                                .foregroundStyle(heroColors.muted)
+                                .frame(width: 36, height: 44, alignment: .trailing)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Settings")
+                    }
+                    .opacity(showHeaderButtons ? 1 : 0)
+                    .allowsHitTesting(showHeaderButtons)
                 }
-                .opacity(showHeaderButtons ? 1 : 0)
-                .allowsHitTesting(showHeaderButtons)
+                .padding(.horizontal, 24)
+                .containerRelativeFrame(.horizontal)
+                .id(1)
             }
-            .padding(.horizontal, 24)
-            .tag(1)
+            .scrollTargetLayout()
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $headerPage)
         .frame(height: 48)
-        .onChange(of: headerPage) {
-            Haptics.selection()
+        .onChange(of: headerPage) { old, next in
+            if old != nil, next != nil, old != next {
+                Haptics.selection()
+            }
         }
     }
 
@@ -1441,22 +1449,13 @@ private struct ToneSlider: View {
     let muted: Color
     let commit: (Int) -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
     @State private var draft: Int?
     @State private var dragging = false
 
-    private var value: Binding<Double> {
-        Binding(
-            get: { Double(draft ?? level ?? 0) },
-            set: { position in
-                let step = Int(position.rounded())
-                if dragging {
-                    draft = step
-                } else if step != level {
-                    draft = step
-                    commit(step)
-                }
-            }
-        )
+    private var currentStep: Int {
+        draft ?? level ?? 0
     }
 
     private func formatted(_ step: Int) -> String {
@@ -1465,8 +1464,20 @@ private struct ToneSlider: View {
         return "0"
     }
 
+    private var grooveFill: Color {
+        colorScheme == .dark ? Color.black.opacity(0.45) : Color.black.opacity(0.11)
+    }
+
+    private var grooveTopShadow: Color {
+        colorScheme == .dark ? Color.black.opacity(0.75) : Color.black.opacity(0.28)
+    }
+
+    private var grooveBottomHighlight: Color {
+        colorScheme == .dark ? Color.white.opacity(0.12) : Color.white.opacity(0.75)
+    }
+
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             HStack {
                 Text(title)
                     .font(Plex.body())
@@ -1478,25 +1489,97 @@ private struct ToneSlider: View {
                         .padding(.trailing, 7)
                 }
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, 4)
             .accessibilityHidden(true)
-            Slider(value: value, in: -5...5, step: 1) { editing in
-                dragging = editing
-                if !editing {
-                    if let draft, draft != level {
-                        commit(draft)
-                    } else {
-                        draft = nil
-                    }
+
+            GeometryReader { geo in
+                let thumbWidth: CGFloat = 28
+                let thumbHeight: CGFloat = 20
+                let grooveHeight: CGFloat = 8
+                let usableWidth = max(1, geo.size.width - thumbWidth)
+                let fraction = CGFloat(currentStep + 5) / 10.0
+                let thumbX = fraction * usableWidth
+                let fillWidth = thumbX + thumbWidth / 2
+
+                ZStack(alignment: .leading) {
+                    // Recessed groove (inset track)
+                    Capsule()
+                        .fill(grooveFill)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(track)
+                                .frame(width: max(grooveHeight, fillWidth))
+                        }
+                        .overlay {
+                            // Inner shadow on top edge + subtle highlight on bottom edge
+                            Capsule()
+                                .stroke(grooveTopShadow, lineWidth: 1.5)
+                                .blur(radius: 1.2)
+                                .offset(y: 1.0)
+                                .mask(Capsule())
+                        }
+                        .overlay {
+                            Capsule()
+                                .stroke(grooveBottomHighlight, lineWidth: 1)
+                                .offset(y: -0.5)
+                                .mask(
+                                    VStack(spacing: 0) {
+                                        Color.clear
+                                        Color.black.frame(height: grooveHeight / 2)
+                                    }
+                                    .mask(Capsule())
+                                )
+                        }
+                        .frame(height: grooveHeight)
+
+                    // Pixel-centered thumb
+                    Capsule()
+                        .fill(Color.white)
+                        .frame(width: thumbWidth, height: thumbHeight)
+                        .shadow(color: .black.opacity(0.28), radius: 3, x: 0, y: 1.5)
+                        .offset(x: thumbX)
                 }
+                .frame(width: geo.size.width, height: 34, alignment: .leading)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { drag in
+                            guard isEnabled else { return }
+                            dragging = true
+                            let clamped = min(max(drag.location.x - thumbWidth / 2, 0), usableWidth)
+                            let step = Int((clamped / usableWidth * 10.0).rounded()) - 5
+                            if step != draft {
+                                draft = step
+                            }
+                        }
+                        .onEnded { _ in
+                            dragging = false
+                            if let draft, draft != level {
+                                commit(draft)
+                            } else {
+                                draft = nil
+                            }
+                        }
+                )
             }
-            .tint(track)
+            .frame(height: 34)
             .environment(\.layoutDirection, .leftToRight)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(title))
             .accessibilityValue(Text((draft ?? level).map { String($0) } ?? "—"))
+            .accessibilityAdjustableAction { direction in
+                guard isEnabled else { return }
+                let next = min(5, max(-5, currentStep + (direction == .increment ? 1 : -1)))
+                if next != level {
+                    draft = next
+                    Haptics.click()
+                    commit(next)
+                }
+            }
             .onChange(of: draft) { old, next in
                 if next != nil, next != old { Haptics.click() }
             }
+
             ZStack {
                 HStack {
                     Text("−5")
