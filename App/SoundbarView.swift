@@ -542,7 +542,7 @@ struct SoundbarView: View {
                 return model.connection.title
             }
         }()
-        return VStack(spacing: 24) {
+        return VStack(spacing: 44) {
             PulsingStatusText(title: title, animate: isWorking && model.selection != nil)
                 .foregroundStyle(colors.ink)
             if model.selection == nil {
@@ -558,9 +558,9 @@ struct SoundbarView: View {
                 }
                 .buttonStyle(.plain)
             } else if model.showSavedChoices && isWorking {
-                VStack(spacing: 14) {
+                VStack(spacing: 44) {
                     if !model.devices.isEmpty {
-                        WrappingFlowLayout(horizontalSpacing: 10, verticalSpacing: 10) {
+                        VStack(spacing: 12) {
                             ForEach(model.devices) { device in
                                 let isCurrent = model.selection == device.id
                                 let isReachable = model.reachableSavedIDs.contains(device.id)
@@ -577,8 +577,8 @@ struct SoundbarView: View {
                                         Text(device.name)
                                             .font(Plex.subheadline(isCurrent ? .semibold : .regular))
                                     }
-                                    .padding(.horizontal, 18)
-                                    .frame(minHeight: 40)
+                                    .padding(.horizontal, 22)
+                                    .frame(minHeight: 44)
                                     .foregroundStyle(isCurrent ? colors.background : colors.ink)
                                     .background(
                                         Capsule()
@@ -588,7 +588,6 @@ struct SoundbarView: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        .frame(maxWidth: .infinity)
                     }
                     Button {
                         openDrawer(.devices)
@@ -605,7 +604,7 @@ struct SoundbarView: View {
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.showSavedChoices)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 140)
+        .padding(.vertical, 120)
     }
 
     @MainActor
