@@ -87,6 +87,7 @@ final class SoundbarViewModel: ObservableObject {
     private var statusCode: UInt16?
     private var timeout: DispatchWorkItem?
     private var audioSilenceReset: DispatchWorkItem?
+    private var appliedNightScheduleThisSession = false
 
     private struct Operation {
         let feature: PhilipsProtocol.Feature?
@@ -264,6 +265,30 @@ final class SoundbarViewModel: ObservableObject {
         nearby.append(SoundbarDevice(id: id, model: name, alias: nil))
     }
 
+    func applyNightScheduleIfNeeded(force: Bool = false) {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "tone.nightSchedule.enabled"),
+              connection == .ready, !busy else { return }
+        if !force && appliedNightScheduleThisSession { return }
+
+        let startMinutes = defaults.object(forKey: "tone.nightSchedule.start") as? Int ?? (22 * 60)
+        let endMinutes = defaults.object(forKey: "tone.nightSchedule.end") as? Int ?? (7 * 60)
+        let comps = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        let nowMinutes = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+
+        let inWindow: Bool
+        if startMinutes <= endMinutes {
+            inWindow = nowMinutes >= startMinutes && nowMinutes < endMinutes
+        } else {
+            inWindow = nowMinutes >= startMinutes || nowMinutes < endMinutes
+        }
+
+        if inWindow, let current = state.listeningMode, current != .night {
+            appliedNightScheduleThisSession = true
+            setMode(.night)
+        }
+    }
+
     private func changeConnection(_ newState: ConnectionState) {
         guard newState != connection else { return }
         connection = newState
@@ -278,6 +303,7 @@ final class SoundbarViewModel: ObservableObject {
             active = nil
             busy = false
             initialSyncDone = false
+            appliedNightScheduleThisSession = false
             requestedMode = nil
             state = SoundbarState()
         }
@@ -289,6 +315,7 @@ final class SoundbarViewModel: ObservableObject {
         guard let active else {
             if connection == .ready && !initialSyncDone {
                 initialSyncDone = true
+                applyNightScheduleIfNeeded()
             }
             return
         }

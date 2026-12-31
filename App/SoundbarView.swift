@@ -184,8 +184,12 @@ extension ListeningMode {
 struct SoundbarView: View {
     @ObservedObject var model: SoundbarViewModel
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("tone.theme") private var theme = Theme.system
+    @AppStorage("tone.nightSchedule.enabled") private var nightScheduleEnabled = false
+    @AppStorage("tone.nightSchedule.start") private var nightScheduleStart = 22 * 60
+    @AppStorage("tone.nightSchedule.end") private var nightScheduleEnd = 7 * 60
     @ScaledMetric(relativeTo: .largeTitle) private var wordmarkSize = 40.0
     @State private var activeDrawer: Drawer?
     @State private var editing: SoundbarDevice?
@@ -231,6 +235,11 @@ struct SoundbarView: View {
         .background { appBackground }
         .foregroundStyle(colors.ink)
         .preferredColorScheme(theme.preferredColorScheme)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                model.applyNightScheduleIfNeeded()
+            }
+        }
     }
 
     @ViewBuilder
@@ -1037,6 +1046,22 @@ struct SoundbarView: View {
         }
     }
 
+    private func timeBinding(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding(
+            get: {
+                let cal = Calendar.current
+                let h = max(0, min(23, minutes.wrappedValue / 60))
+                let m = max(0, min(59, minutes.wrappedValue % 60))
+                return cal.date(bySettingHour: h, minute: m, second: 0, of: Date()) ?? Date()
+            },
+            set: { date in
+                let comps = Calendar.current.dateComponents([.hour, .minute], from: date)
+                minutes.wrappedValue = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+                model.applyNightScheduleIfNeeded(force: true)
+            }
+        )
+    }
+
     private func sectionHeader(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(Plex.caption())
@@ -1127,6 +1152,49 @@ struct SoundbarView: View {
                 }
                 .padding(4)
                 .background(colors.surface, in: Capsule())
+            }
+
+            dottedSeparator
+
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("NIGHTMODE SCHEDULE")
+                Toggle("Automatic Nightmode", isOn: $nightScheduleEnabled)
+                    .font(Plex.body())
+                    .toggleStyle(ToneSwitch(ink: colors.ink, surface: colors.background))
+                    .onChange(of: nightScheduleEnabled) { _, enabled in
+                        if enabled { model.applyNightScheduleIfNeeded(force: true) }
+                    }
+                if nightScheduleEnabled {
+                    HStack {
+                        Text("From")
+                            .font(Plex.body())
+                        Spacer()
+                        DatePicker(
+                            "From",
+                            selection: timeBinding($nightScheduleStart),
+                            displayedComponents: .hourAndMinute
+                        )
+                        .labelsHidden()
+                    }
+                    .frame(minHeight: 44)
+
+                    HStack {
+                        Text("Until")
+                            .font(Plex.body())
+                        Spacer()
+                        DatePicker(
+                            "Until",
+                            selection: timeBinding($nightScheduleEnd),
+                            displayedComponents: .hourAndMinute
+                        )
+                        .labelsHidden()
+                    }
+                    .frame(minHeight: 44)
+
+                    Text("Automatically switches Auto Volume to Nightmode when connecting during this window.")
+                        .font(Plex.caption())
+                        .foregroundStyle(colors.muted)
+                }
             }
 
             dottedSeparator
@@ -1289,14 +1357,17 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
             if reduceMotion {
                 scrollView.setContentOffset(targetOffset, animated: false)
             } else {
-                UIView.animate(
-                    withDuration: 0.72,
-                    delay: 0,
-                    usingSpringWithDamping: 0.88,
-                    initialSpringVelocity: 0,
-                    options: [.allowUserInteraction, .curveEaseInOut]
-                ) {
-                    scrollView.contentOffset = targetOffset
+                // Run outside SwiftUI's non-animated updateUIView transaction so UIKit actually animates the slide.
+                DispatchQueue.main.async {
+                    UIView.animate(
+                        withDuration: 0.72,
+                        delay: 0,
+                        usingSpringWithDamping: 0.88,
+                        initialSpringVelocity: 0,
+                        options: [.allowUserInteraction, .curveEaseInOut]
+                    ) {
+                        scrollView.contentOffset = targetOffset
+                    }
                 }
             }
         }
