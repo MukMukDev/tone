@@ -560,7 +560,7 @@ struct SoundbarView: View {
             } else if model.showSavedChoices && isWorking {
                 VStack(spacing: 44) {
                     if !model.devices.isEmpty {
-                        VStack(spacing: 12) {
+                        VStack(spacing: 20) {
                             ForEach(model.devices) { device in
                                 let isCurrent = model.selection == device.id
                                 let isReachable = model.reachableSavedIDs.contains(device.id)
@@ -695,18 +695,9 @@ struct SoundbarView: View {
     }
 
     private var dottedSeparator: some View {
-        Canvas { context, size in
-            var path = Path()
-            path.move(to: CGPoint(x: 0, y: size.height / 2))
-            path.addLine(to: CGPoint(x: size.width, y: size.height / 2))
-            context.stroke(
-                path,
-                with: .color(colors.line),
-                style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [0.5, 12])
-            )
-        }
-        .frame(height: 2)
-        .accessibilityHidden(true)
+        Color.clear
+            .frame(height: 2)
+            .accessibilityHidden(true)
     }
 
     private func pageDots(count: Int, active: Int, palette: ThemeTokens) -> some View {
