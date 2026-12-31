@@ -256,9 +256,10 @@ struct SoundbarView: View {
                 headerPage = 1
                 return
             }
-            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            headerPage = 1
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled, activeDrawer == nil, headerPage == 1 else { return }
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.55)) {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) {
                 headerPage = 0
             }
         }
@@ -603,6 +604,7 @@ struct SoundbarView: View {
         }
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $headerPage)
+        .defaultScrollAnchor(.trailing)
         .frame(height: 48)
         .onChange(of: headerPage) { old, next in
             if old != nil, next != nil, old != next {
@@ -1532,12 +1534,12 @@ private struct ToneSlider: View {
                         }
                         .frame(height: grooveHeight)
 
-                    // Pixel-centered thumb
+                    // Pixel-centered thumb (optically lifted 1.5 pt to balance bottom shadow)
                     Capsule()
                         .fill(Color.white)
                         .frame(width: thumbWidth, height: thumbHeight)
                         .shadow(color: .black.opacity(0.28), radius: 3, x: 0, y: 1.5)
-                        .offset(x: thumbX)
+                        .offset(x: thumbX, y: -1.5)
                 }
                 .frame(width: geo.size.width, height: 34, alignment: .leading)
                 .contentShape(Rectangle())
