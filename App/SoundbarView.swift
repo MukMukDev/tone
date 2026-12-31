@@ -194,8 +194,8 @@ struct SoundbarView: View {
     @State private var draft = ""
     @State private var showHeaderButtons = true
     @State private var showHeaderMenu = true
+    @State private var headerDrag: CGFloat = 0
     @State private var signatureLit = false
-    @GestureState private var headerDrag: CGFloat = 0
     @FocusState private var renameFocused: Bool
     @Namespace private var appearanceNamespace
 
@@ -325,7 +325,6 @@ struct SoundbarView: View {
 
     private var stickyHeader: some View {
         header
-            .padding(.horizontal, 24)
             .padding(.top, 10)
             .padding(.bottom, 14)
             .frame(maxWidth: 560)
@@ -563,20 +562,22 @@ struct SoundbarView: View {
             let baseOffset: CGFloat = showHeaderMenu ? -pageWidth : 0
             let rawOffset = baseOffset + (reduceMotion ? 0 : headerDrag)
             let clampedOffset: CGFloat = {
-                if rawOffset > 0 { return rawOffset * 0.2 }
-                if rawOffset < -pageWidth { return -pageWidth + (rawOffset + pageWidth) * 0.2 }
+                if rawOffset > 0 { return rawOffset * 0.22 }
+                if rawOffset < -pageWidth { return -pageWidth + (rawOffset + pageWidth) * 0.22 }
                 return rawOffset
             }()
 
-            HStack(spacing: 0) {
-                // Left page: pure tone. wordmark
+            ZStack(alignment: .leading) {
+                // Left page (x = 0): pure tone. wordmark
                 HStack(alignment: .center) {
                     wordmark
                     Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 24)
                 .frame(width: pageWidth, height: 48, alignment: .leading)
+                .offset(x: clampedOffset)
 
-                // Right page: tone. + soundbar name + burger menu
+                // Right page (x = pageWidth): tone. + soundbar name + burger menu
                 HStack(alignment: .center, spacing: 10) {
                     Button {
                         openDrawer(.devices)
@@ -604,19 +605,18 @@ struct SoundbarView: View {
                     .opacity(showHeaderButtons ? 1 : 0)
                     .allowsHitTesting(showHeaderButtons)
                 }
+                .padding(.horizontal, 24)
                 .frame(width: pageWidth, height: 48, alignment: .leading)
+                .offset(x: clampedOffset + pageWidth)
             }
-            .offset(x: clampedOffset)
-            .animation(headerDrag == 0 && !reduceMotion ? .spring(response: 0.52, dampingFraction: 0.86) : nil, value: showHeaderMenu)
-            .animation(headerDrag == 0 && !reduceMotion ? .spring(response: 0.42, dampingFraction: 0.86) : nil, value: headerDrag)
             .frame(width: pageWidth, height: 48, alignment: .leading)
             .clipped()
             .contentShape(Rectangle())
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 10)
-                    .updating($headerDrag) { drag, state, _ in
+            .gesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { drag in
                         if abs(drag.translation.width) > abs(drag.translation.height) {
-                            state = drag.translation.width
+                            headerDrag = drag.translation.width
                         }
                     }
                     .onEnded { drag in
@@ -632,9 +632,10 @@ struct SoundbarView: View {
                         }
                         if next != showHeaderMenu {
                             Haptics.selection()
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.86)) {
-                                showHeaderMenu = next
-                            }
+                        }
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.86)) {
+                            showHeaderMenu = next
+                            headerDrag = 0
                         }
                     }
             )
@@ -1004,27 +1005,41 @@ struct SoundbarView: View {
     }
 
     private var footer: some View {
-        Button {
-            Haptics.referenceTone()
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
-                signatureLit = true
+        VStack(spacing: 10) {
+            PluckableString(
+                tint: signatureLit ? colors.ink : colors.muted.opacity(0.5),
+                onPluck: triggerSignatureTone
+            )
+            .frame(width: 140, height: 28)
+
+            Button {
+                triggerSignatureTone()
+            } label: {
+                Text(verbatim: signatureText)
+                    .font(Plex.caption())
+                    .foregroundStyle(signatureLit ? colors.ink : colors.muted.opacity(0.65))
+                    .multilineTextAlignment(.center)
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) {
-                    signatureLit = false
-                }
-            }
-        } label: {
-            Text(verbatim: signatureText)
-                .font(Plex.caption())
-                .foregroundStyle(signatureLit ? colors.ink : colors.muted.opacity(0.65))
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(signatureText))
+            .accessibilityHint("Plays a 440 Hz reference tone")
         }
-        .buttonStyle(.plain)
-        .padding(.top, 20)
-        .accessibilityLabel(Text(signatureText))
-        .accessibilityHint("Plays a 440 Hz reference tone")
+        .frame(maxWidth: .infinity)
+        .padding(.top, 24)
+    }
+
+    private func triggerSignatureTone() {
+        Haptics.referenceTone()
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
+            signatureLit = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.48) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.4)) {
+                signatureLit = false
+            }
+        }
     }
 
     private func savedDeviceRows(dismissOnSelect: Bool) -> some View {
@@ -1218,6 +1233,69 @@ struct SoundbarView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+private struct PluckableString: View {
+    let tint: Color
+    let onPluck: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pluckedAt: Date?
+    @State private var vibrating = false
+    @State private var pullOffset: CGFloat = 0
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !vibrating || reduceMotion)) { timeline in
+            let bend: CGFloat = {
+                if pullOffset != 0 { return pullOffset }
+                guard vibrating, !reduceMotion, let start = pluckedAt else { return 0 }
+                let t = timeline.date.timeIntervalSince(start)
+                if t > 0.95 { return 0 }
+                return 14.0 * exp(-t * 5.8) * sin(t * 38.0)
+            }()
+
+            Canvas { context, size in
+                var path = Path()
+                let midY = size.height / 2
+                path.move(to: CGPoint(x: 0, y: midY))
+                path.addQuadCurve(
+                    to: CGPoint(x: size.width, y: midY),
+                    control: CGPoint(x: size.width / 2, y: midY + bend)
+                )
+                context.stroke(
+                    path,
+                    with: .color(tint),
+                    style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
+                )
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            pluck()
+        }
+        .gesture(
+            DragGesture(minimumDistance: 4)
+                .onChanged { drag in
+                    pullOffset = max(-16, min(16, drag.translation.height * 0.7))
+                }
+                .onEnded { _ in
+                    pullOffset = 0
+                    pluck()
+                }
+        )
+        .accessibilityLabel("Sound string")
+        .accessibilityHint("Plucks the string and plays a 440 Hz reference tone")
+    }
+
+    private func pluck() {
+        onPluck()
+        guard !reduceMotion else { return }
+        pluckedAt = Date()
+        vibrating = true
+        let stamp = pluckedAt
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            if pluckedAt == stamp { vibrating = false }
         }
     }
 }
