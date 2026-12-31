@@ -193,8 +193,7 @@ struct SoundbarView: View {
     @State private var exportFailed = false
     @State private var draft = ""
     @State private var showHeaderButtons = true
-    @State private var showHeaderMenu = true
-    @State private var headerDrag: CGFloat = 0
+    @State private var headerPage = 1
     @State private var signatureLit = false
     @FocusState private var renameFocused: Bool
     @Namespace private var appearanceNamespace
@@ -254,13 +253,13 @@ struct SoundbarView: View {
         }
         .task(id: isReadyForDisplay) {
             guard isReadyForDisplay else {
-                showHeaderMenu = true
+                headerPage = 1
                 return
             }
             try? await Task.sleep(nanoseconds: 2_600_000_000)
-            guard !Task.isCancelled, activeDrawer == nil, showHeaderMenu else { return }
-            withAnimation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.88)) {
-                showHeaderMenu = false
+            guard !Task.isCancelled, activeDrawer == nil, headerPage == 1 else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.55)) {
+                headerPage = 0
             }
         }
     }
@@ -557,90 +556,51 @@ struct SoundbarView: View {
     }
 
     private var header: some View {
-        GeometryReader { geo in
-            let pageWidth = max(1, geo.size.width)
-            let baseOffset: CGFloat = showHeaderMenu ? -pageWidth : 0
-            let rawOffset = baseOffset + (reduceMotion ? 0 : headerDrag)
-            let clampedOffset: CGFloat = {
-                if rawOffset > 0 { return rawOffset * 0.22 }
-                if rawOffset < -pageWidth { return -pageWidth + (rawOffset + pageWidth) * 0.22 }
-                return rawOffset
-            }()
+        TabView(selection: $headerPage) {
+            // Left page (0): pure tone. wordmark
+            HStack(alignment: .center) {
+                wordmark
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 24)
+            .tag(0)
 
-            ZStack(alignment: .leading) {
-                // Left page (x = 0): pure tone. wordmark
-                HStack(alignment: .center) {
+            // Right page (1): tone. + soundbar name + burger menu
+            HStack(alignment: .center, spacing: 10) {
+                Button {
+                    openDrawer(.devices)
+                } label: {
                     wordmark
-                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 24)
-                .frame(width: pageWidth, height: 48, alignment: .leading)
-                .offset(x: clampedOffset)
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens soundbar selection")
 
-                // Right page (x = pageWidth): tone. + soundbar name + burger menu
-                HStack(alignment: .center, spacing: 10) {
+                Spacer(minLength: 8)
+                HStack(spacing: 12) {
+                    deviceButton
                     Button {
-                        openDrawer(.devices)
+                        openDrawer(.settings)
                     } label: {
-                        wordmark
+                        Image(systemName: "line.3.horizontal")
+                            .font(.system(size: 18, weight: .regular))
+                            .foregroundStyle(heroColors.muted)
+                            .frame(width: 36, height: 44, alignment: .trailing)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Opens soundbar selection")
-
-                    Spacer(minLength: 8)
-                    HStack(spacing: 12) {
-                        deviceButton
-                        Button {
-                            openDrawer(.settings)
-                        } label: {
-                            Image(systemName: "line.3.horizontal")
-                                .font(.system(size: 18, weight: .regular))
-                                .foregroundStyle(heroColors.muted)
-                                .frame(width: 36, height: 44, alignment: .trailing)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Settings")
-                    }
-                    .opacity(showHeaderButtons ? 1 : 0)
-                    .allowsHitTesting(showHeaderButtons)
+                    .accessibilityLabel("Settings")
                 }
-                .padding(.horizontal, 24)
-                .frame(width: pageWidth, height: 48, alignment: .leading)
-                .offset(x: clampedOffset + pageWidth)
+                .opacity(showHeaderButtons ? 1 : 0)
+                .allowsHitTesting(showHeaderButtons)
             }
-            .frame(width: pageWidth, height: 48, alignment: .leading)
-            .clipped()
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 8)
-                    .onChanged { drag in
-                        if abs(drag.translation.width) > abs(drag.translation.height) {
-                            headerDrag = drag.translation.width
-                        }
-                    }
-                    .onEnded { drag in
-                        let dx = drag.translation.width
-                        let predicted = drag.predictedEndTranslation.width
-                        let threshold = pageWidth * 0.22
-                        let velocityThreshold = pageWidth * 0.42
-                        var next = showHeaderMenu
-                        if !showHeaderMenu && (dx < -threshold || predicted < -velocityThreshold) {
-                            next = true
-                        } else if showHeaderMenu && (dx > threshold || predicted > velocityThreshold) {
-                            next = false
-                        }
-                        if next != showHeaderMenu {
-                            Haptics.selection()
-                        }
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.86)) {
-                            showHeaderMenu = next
-                            headerDrag = 0
-                        }
-                    }
-            )
+            .padding(.horizontal, 24)
+            .tag(1)
         }
+        .tabViewStyle(.page(indexDisplayMode: .never))
         .frame(height: 48)
+        .onChange(of: headerPage) {
+            Haptics.selection()
+        }
     }
 
     private var wordmark: some View {
