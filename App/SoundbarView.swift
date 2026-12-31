@@ -521,7 +521,7 @@ struct SoundbarView: View {
                 }
                 Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
             }
-            .font(.subheadline.weight(.semibold))
+            .font(Plex.caption(.regular))
             .foregroundStyle(heroColors.ink)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
