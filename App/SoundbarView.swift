@@ -193,6 +193,7 @@ struct SoundbarView: View {
     @AppStorage("tone.showTouches") private var showTouches = false
     @ScaledMetric(relativeTo: .largeTitle) private var wordmarkSize = 40.0
     @State private var activeDrawer: Drawer?
+    @State private var drawerVisible = false
     @State private var editing: SoundbarDevice?
     @State private var exportLog: PacketLogFile?
     @State private var exportFailed = false
@@ -214,17 +215,21 @@ struct SoundbarView: View {
     var body: some View {
         ZStack(alignment: .trailing) {
             mainScrollView
-            if activeDrawer != nil {
-                Color.black.opacity(0.48)
-                    .ignoresSafeArea()
-                    .onTapGesture { closeDrawer() }
-                    .transition(.opacity)
-                    .zIndex(1)
-            }
             if let drawer = activeDrawer {
-                drawerPanel(drawer)
-                    .transition(reduceMotion ? .opacity : .move(edge: .trailing))
-                    .zIndex(2)
+                GeometryReader { geo in
+                    let panelWidth = max(0, geo.size.width - 52)
+                    ZStack(alignment: .trailing) {
+                        Color.black.opacity(drawerVisible ? 0.48 : 0)
+                            .ignoresSafeArea()
+                            .onTapGesture { closeDrawer() }
+
+                        drawerPanel(drawer, width: panelWidth)
+                            .offset(x: drawerVisible ? 0 : (reduceMotion ? 0 : panelWidth + 24))
+                            .opacity(reduceMotion ? (drawerVisible ? 1 : 0) : 1)
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .trailing)
+                }
+                .zIndex(2)
             }
         }
         .font(Plex.body())
@@ -739,8 +744,16 @@ struct SoundbarView: View {
 
     private func openDrawer(_ drawer: Drawer) {
         if drawer == .devices { model.scanNearby(true) }
-        withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.42)) {
+        if activeDrawer != nil && drawerVisible {
             activeDrawer = drawer
+            return
+        }
+        drawerVisible = false
+        activeDrawer = drawer
+        DispatchQueue.main.async {
+            withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.42)) {
+                drawerVisible = true
+            }
         }
     }
 
@@ -748,6 +761,11 @@ struct SoundbarView: View {
         renameFocused = false
         model.scanNearby(false)
         withAnimation(reduceMotion ? nil : .timingCurve(0.32, 0.0, 0.2, 1.0, duration: 0.32)) {
+            drawerVisible = false
+        }
+        let delay: Double = reduceMotion ? 0 : 0.34
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard !drawerVisible else { return }
             activeDrawer = nil
             editing = nil
         }
@@ -762,71 +780,65 @@ struct SoundbarView: View {
         }
     }
 
-    private func drawerPanel(_ drawer: Drawer) -> some View {
+    private func drawerPanel(_ drawer: Drawer, width: CGFloat) -> some View {
         let isRenamePage = drawer == .settings && editing != nil
-        return HStack(spacing: 0) {
-            Color.clear
-                .frame(width: 52)
-                .contentShape(Rectangle())
-                .onTapGesture { closeDrawer() }
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    HStack(alignment: .center) {
-                        Text(drawerTitle(drawer))
-                            .font(.custom(Plex.Face.bold.rawValue, size: 34, relativeTo: .largeTitle))
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        Button {
-                            if isRenamePage {
-                                renameFocused = false
-                                withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.34)) {
-                                    editing = nil
-                                }
-                            } else {
-                                closeDrawer()
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                HStack(alignment: .center) {
+                    Text(drawerTitle(drawer))
+                        .font(.custom(Plex.Face.bold.rawValue, size: 34, relativeTo: .largeTitle))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button {
+                        if isRenamePage {
+                            renameFocused = false
+                            withAnimation(reduceMotion ? nil : .timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.34)) {
+                                editing = nil
                             }
-                        } label: {
-                            Image(systemName: isRenamePage ? "arrow.left" : "xmark")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(Color(white: 0.08))
-                                .frame(width: 44, height: 44)
-                                .background(Color.white, in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(isRenamePage ? "Back" : "Done")
-                    }
-
-                    switch drawer {
-                    case .devices:
-                        quickDeviceList
-                    case .source:
-                        sourceDrawerList
-                    case .settings:
-                        if let device = editing {
-                            renamePage(for: device)
                         } else {
-                            settings
+                            closeDrawer()
                         }
+                    } label: {
+                        Image(systemName: isRenamePage ? "arrow.left" : "xmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color(white: 0.08))
+                            .frame(width: 44, height: 44)
+                            .background(Color.white, in: Circle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isRenamePage ? "Back" : "Done")
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 20)
-                .padding(.bottom, 36)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                Group {
-                    if theme.isGlass {
-                        GlassBackground()
-                            .overlay(Color.black.opacity(0.22))
+
+                switch drawer {
+                case .devices:
+                    quickDeviceList
+                case .source:
+                    sourceDrawerList
+                case .settings:
+                    if let device = editing {
+                        renamePage(for: device)
                     } else {
-                        colors.background
+                        settings
                     }
                 }
-                .ignoresSafeArea()
-                .shadow(color: .black.opacity(0.32), radius: 22, x: -8, y: 0)
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 20)
+            .padding(.bottom, 36)
+        }
+        .frame(width: width)
+        .frame(maxHeight: .infinity)
+        .background {
+            Group {
+                if theme.isGlass {
+                    GlassBackground()
+                        .overlay(Color.black.opacity(0.22))
+                } else {
+                    colors.background
+                }
+            }
+            .ignoresSafeArea(edges: [.top, .bottom])
+            .shadow(color: .black.opacity(0.32), radius: 22, x: -8, y: 0)
         }
         .gesture(
             DragGesture(minimumDistance: 24)
