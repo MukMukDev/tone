@@ -1354,21 +1354,8 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
         } else if pageChanged {
             coord.lastPage = page
             let targetOffset = CGPoint(x: CGFloat(page) * width, y: 0)
-            if reduceMotion {
-                scrollView.setContentOffset(targetOffset, animated: false)
-            } else {
-                // Run outside SwiftUI's non-animated updateUIView transaction so UIKit actually animates the slide.
-                DispatchQueue.main.async {
-                    UIView.animate(
-                        withDuration: 0.72,
-                        delay: 0,
-                        usingSpringWithDamping: 0.88,
-                        initialSpringVelocity: 0,
-                        options: [.allowUserInteraction, .curveEaseInOut]
-                    ) {
-                        scrollView.contentOffset = targetOffset
-                    }
-                }
+            DispatchQueue.main.async {
+                scrollView.setContentOffset(targetOffset, animated: !reduceMotion)
             }
         }
     }
