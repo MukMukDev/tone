@@ -1647,7 +1647,8 @@ private struct SoundStylePager: UIViewRepresentable {
             coord.hosts[idx].rootView = SoundStylePageLabel(profile: item, tint: tint)
         }
         let targetIndex = Coordinator.index(of: profile)
-        if coord.lastIndex != targetIndex {
+        // Wait until any in-flight BLE write finishes so the pager never snaps back to the old profile.
+        if enabled, coord.lastIndex != targetIndex {
             coord.lastIndex = targetIndex
             scrollView.currentPage = targetIndex
             if scrollView.bounds.width > 0 {
