@@ -1380,7 +1380,7 @@ private struct PagedHeaderTrack<Left: View, Right: View>: UIViewRepresentable {
             }
             if current != lastPage {
                 lastPage = current
-                Haptics.selection()
+                Haptics.click()
                 parent.page = current
             }
         }
