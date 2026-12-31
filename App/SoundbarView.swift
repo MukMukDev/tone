@@ -1315,6 +1315,7 @@ private final class HeaderScrollView: UIScrollView {
         contentOffset = CGPoint(x: x, y: 0)
         if t >= 1.0 {
             stopSlideAnimation()
+            Haptics.click()
         }
     }
 
