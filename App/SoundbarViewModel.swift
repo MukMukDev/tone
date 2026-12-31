@@ -68,6 +68,7 @@ final class SoundbarViewModel: ObservableObject {
     @Published private(set) var selection: UUID?
     @Published private(set) var requestedMode: ListeningMode?
     @Published private(set) var busy = false
+    @Published private(set) var initialSyncDone = false
     @Published private(set) var issue: LocalizedStringKey?
     @Published private(set) var trace: [String] = []
     private(set) var packetLog = ""
@@ -267,6 +268,7 @@ final class SoundbarViewModel: ObservableObject {
         guard newState != connection else { return }
         connection = newState
         if newState == .ready {
+            initialSyncDone = false
             refresh()
         } else {
             timeout?.cancel()
@@ -275,6 +277,7 @@ final class SoundbarViewModel: ObservableObject {
             queue.removeAll()
             active = nil
             busy = false
+            initialSyncDone = false
             requestedMode = nil
             state = SoundbarState()
         }
@@ -283,7 +286,12 @@ final class SoundbarViewModel: ObservableObject {
     private func advance() {
         active = queue.isEmpty ? nil : queue.removeFirst()
         busy = active != nil
-        guard let active else { return }
+        guard let active else {
+            if connection == .ready && !initialSyncDone {
+                initialSyncDone = true
+            }
+            return
+        }
         acknowledged = false
         statusCode = nil
         let bytes = PacketEncoder.encode(active.packet)

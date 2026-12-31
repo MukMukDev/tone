@@ -188,11 +188,15 @@ struct SoundbarView: View {
         }
     }
 
+    private var isReadyForDisplay: Bool {
+        model.connection == .ready && model.initialSyncDone
+    }
+
     @ViewBuilder
     private var scrollContainer: some View {
         let base = ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if model.connection == .ready {
+                if isReadyForDisplay {
                     soundStyleSection
                     lowerControls
                         .padding(.horizontal, 24)
@@ -207,6 +211,7 @@ struct SoundbarView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: isReadyForDisplay)
             .background {
                 GeometryReader { geo in
                     Color.clear.preference(
@@ -433,8 +438,16 @@ struct SoundbarView: View {
     }
 
     private var disconnectedView: some View {
-        let isWorking = [.starting, .scanning, .connecting, .subscribing, .reconnecting].contains(model.connection)
-        let title: LocalizedStringKey = model.selection == nil && isWorking ? "No soundbar connected" : model.connection.title
+        let isWorking = [.starting, .scanning, .connecting, .subscribing, .reconnecting, .ready].contains(model.connection)
+        let title: LocalizedStringKey = {
+            if model.selection == nil && isWorking { return "No soundbar connected" }
+            switch model.connection {
+            case .starting, .connecting, .subscribing, .ready:
+                return "Connecting"
+            default:
+                return model.connection.title
+            }
+        }()
         return VStack(spacing: 22) {
             PulsingStatusText(title: title, animate: isWorking && model.selection != nil)
                 .foregroundStyle(colors.ink)
@@ -1053,17 +1066,16 @@ private struct ScrollOffsetKey: PreferenceKey {
 private struct PulsingStatusText: View {
     let title: LocalizedStringKey
     let animate: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if animate {
             Text(title)
                 .font(Plex.display(38))
                 .multilineTextAlignment(.center)
-                .phaseAnimator([false, true]) { content, expanded in
-                    content.opacity(expanded ? 1.0 : 0.25)
+                .phaseAnimator([false, true]) { content, bright in
+                    content.opacity(bright ? 1.0 : 0.35)
                 } animation: { _ in
-                    .easeInOut(duration: 0.9)
+                    .easeInOut(duration: 0.85)
                 }
         } else {
             Text(title)
