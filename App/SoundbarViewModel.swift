@@ -69,6 +69,8 @@ final class SoundbarViewModel: ObservableObject {
     @Published private(set) var requestedMode: ListeningMode?
     @Published private(set) var busy = false
     @Published private(set) var initialSyncDone = false
+    @Published private(set) var showSavedChoices = false
+    @Published private(set) var reachableSavedIDs: Set<UUID> = []
     @Published private(set) var issue: LocalizedStringKey?
     @Published private(set) var trace: [String] = []
     private(set) var packetLog = ""
@@ -87,6 +89,9 @@ final class SoundbarViewModel: ObservableObject {
     private var statusCode: UInt16?
     private var timeout: DispatchWorkItem?
     private var audioSilenceReset: DispatchWorkItem?
+    private var autoSwitchWorkItem: DispatchWorkItem?
+    private var fallbackWorkItem: DispatchWorkItem?
+    private var allowAutoSwitch = true
     private var appliedNightScheduleThisSession = false
 
     private struct Operation {
@@ -156,6 +161,7 @@ final class SoundbarViewModel: ObservableObject {
         transport.onPacket = { [weak self] in self?.receive($0) }
         transport.onWrite = { [weak self] in self?.writeCompleted($0) }
         transport.select(selection)
+        scheduleConnectionFallback()
     }
 
     func scanNearby(_ enabled: Bool) {
@@ -164,15 +170,23 @@ final class SoundbarViewModel: ObservableObject {
     }
 
     func select(_ device: SoundbarDevice) {
+        allowAutoSwitch = false
+        performSelect(device)
+    }
+
+    private func performSelect(_ device: SoundbarDevice) {
         if !devices.contains(where: { $0.id == device.id }) {
             devices.append(device)
             store?.save(devices)
         }
-        guard selection != device.id else { return }
+        let changed = selection != device.id
+        guard changed || connection != .ready else { return }
         selection = device.id
         store?.selection = device.id
         issue = nil
+        showSavedChoices = false
         transport.select(device.id)
+        scheduleConnectionFallback()
     }
 
     func rename(_ id: UUID, to value: String) {
@@ -261,8 +275,61 @@ final class SoundbarViewModel: ObservableObject {
     }
 
     private func discover(_ id: UUID, name: String) {
-        guard !nearby.contains(where: { $0.id == id }) else { return }
-        nearby.append(SoundbarDevice(id: id, model: name, alias: nil))
+        if !nearby.contains(where: { $0.id == id }) {
+            nearby.append(SoundbarDevice(id: id, model: name, alias: nil))
+        }
+        if devices.contains(where: { $0.id == id }) {
+            let inserted = reachableSavedIDs.insert(id).inserted
+            if inserted && connection != .ready {
+                if reachableSavedIDs.count >= 2 {
+                    autoSwitchWorkItem?.cancel()
+                    autoSwitchWorkItem = nil
+                    showSavedChoices = true
+                } else if allowAutoSwitch && id != selection && autoSwitchWorkItem == nil {
+                    scheduleAutoSwitch()
+                }
+            }
+        }
+    }
+
+    private func scheduleConnectionFallback() {
+        fallbackWorkItem?.cancel()
+        fallbackWorkItem = nil
+        autoSwitchWorkItem?.cancel()
+        autoSwitchWorkItem = nil
+
+        guard selection != nil, connection != .ready,
+              ![.bluetoothOff, .unauthorized, .unsupported].contains(connection) else { return }
+
+        if allowAutoSwitch && devices.count > 1 {
+            scheduleAutoSwitch()
+        }
+
+        let fallback = DispatchWorkItem { [weak self] in
+            guard let self, self.connection != .ready, self.selection != nil else { return }
+            self.showSavedChoices = true
+        }
+        fallbackWorkItem = fallback
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5, execute: fallback)
+    }
+
+    private func scheduleAutoSwitch() {
+        autoSwitchWorkItem?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.allowAutoSwitch, self.connection != .ready else { return }
+            let others = self.reachableSavedIDs.filter { $0 != self.selection }
+            if !self.reachableSavedIDs.contains(where: { $0 == self.selection }),
+               others.count == 1,
+               let targetID = others.first,
+               let target = self.devices.first(where: { $0.id == targetID }) {
+                self.allowAutoSwitch = false
+                self.performSelect(target)
+            } else if self.reachableSavedIDs.count >= 2 {
+                self.showSavedChoices = true
+            }
+        }
+        autoSwitchWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2, execute: work)
     }
 
     func applyNightScheduleIfNeeded(force: Bool = false) {
@@ -293,6 +360,13 @@ final class SoundbarViewModel: ObservableObject {
         guard newState != connection else { return }
         connection = newState
         if newState == .ready {
+            autoSwitchWorkItem?.cancel()
+            autoSwitchWorkItem = nil
+            fallbackWorkItem?.cancel()
+            fallbackWorkItem = nil
+            showSavedChoices = false
+            reachableSavedIDs.removeAll()
+            allowAutoSwitch = true
             initialSyncDone = false
             refresh()
         } else {
@@ -306,6 +380,13 @@ final class SoundbarViewModel: ObservableObject {
             appliedNightScheduleThisSession = false
             requestedMode = nil
             state = SoundbarState()
+            if [.bluetoothOff, .unauthorized, .unsupported].contains(newState) {
+                autoSwitchWorkItem?.cancel()
+                fallbackWorkItem?.cancel()
+                showSavedChoices = false
+            } else if !showSavedChoices && fallbackWorkItem == nil {
+                scheduleConnectionFallback()
+            }
         }
     }
 

@@ -277,6 +277,16 @@
         }
       }
     },
+    "Other soundbar…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere Soundbar…"
+          }
+        }
+      }
+    },
     "Plays a 440 Hz reference tone": {},
     "Plucks the string and plays a 440 Hz reference tone": {},
     "Query source and LED": {

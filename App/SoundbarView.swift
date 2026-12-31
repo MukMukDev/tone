@@ -542,7 +542,7 @@ struct SoundbarView: View {
                 return model.connection.title
             }
         }()
-        return VStack(spacing: 22) {
+        return VStack(spacing: 24) {
             PulsingStatusText(title: title, animate: isWorking && model.selection != nil)
                 .foregroundStyle(colors.ink)
             if model.selection == nil {
@@ -557,8 +557,53 @@ struct SoundbarView: View {
                         .background(colors.ink, in: Capsule())
                 }
                 .buttonStyle(.plain)
+            } else if model.showSavedChoices && isWorking {
+                VStack(spacing: 14) {
+                    if !model.devices.isEmpty {
+                        WrappingFlowLayout(horizontalSpacing: 10, verticalSpacing: 10) {
+                            ForEach(model.devices) { device in
+                                let isCurrent = model.selection == device.id
+                                let isReachable = model.reachableSavedIDs.contains(device.id)
+                                Button {
+                                    Haptics.selection()
+                                    model.select(device)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        if isReachable {
+                                            Circle()
+                                                .fill(isCurrent ? colors.background : colors.ink)
+                                                .frame(width: 6, height: 6)
+                                        }
+                                        Text(device.name)
+                                            .font(Plex.subheadline(isCurrent ? .semibold : .regular))
+                                    }
+                                    .padding(.horizontal, 18)
+                                    .frame(minHeight: 40)
+                                    .foregroundStyle(isCurrent ? colors.background : colors.ink)
+                                    .background(
+                                        Capsule()
+                                            .fill(isCurrent ? colors.ink : colors.surface)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    Button {
+                        openDrawer(.devices)
+                    } label: {
+                        Text("Other soundbar…")
+                            .font(Plex.caption(.regular))
+                            .foregroundStyle(colors.muted)
+                            .frame(minHeight: 36)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .transition(.opacity)
             }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.showSavedChoices)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 140)
     }

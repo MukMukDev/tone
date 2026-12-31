@@ -60,7 +60,7 @@ final class BluetoothManager: NSObject, SoundbarTransport {
 
     private func updateScan() {
         guard central.state == .poweredOn else { return }
-        let shouldScan = wantsDiscovery || current == nil
+        let shouldScan = wantsDiscovery || channel == nil
         if shouldScan && !central.isScanning {
             // Some devices omit the service UUID from their advertisement.
             central.scanForPeripherals(withServices: nil)
@@ -204,6 +204,7 @@ extension BluetoothManager: CBPeripheralDelegate {
         retryDelay = 2
         deadline?.cancel()
         onConnection?(.ready)
+        updateScan()
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic,
