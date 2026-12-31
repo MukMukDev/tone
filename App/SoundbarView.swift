@@ -336,7 +336,6 @@ struct SoundbarView: View {
 
     private var soundStyleSection: some View {
         soundStyleBlock
-            .padding(.horizontal, 24)
             .padding(.top, 12)
             .padding(.bottom, theme.isDuo ? 28 : 0)
             .frame(maxWidth: 560)
@@ -370,21 +369,29 @@ struct SoundbarView: View {
                     pageDots(count: SoundProfile.allCases.count, active: index, palette: heroColors)
                 }
             }
+            .padding(.horizontal, 24)
             .padding(.bottom, 8)
             ZStack(alignment: .leading) {
                 if let profile = model.state.profile {
                     SoundStyleGraph(profile: profile, tint: heroColors.ink)
                         .frame(height: 86)
+                        .padding(.horizontal, 24)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
-                    ModeCarousel(title: "Sound Style", mode: profile) { next in
+                    SoundStylePager(
+                        profile: profile,
+                        enabled: model.connection == .ready && !model.busy,
+                        tint: heroColors.ink,
+                        reduceMotion: reduceMotion
+                    ) { next in
                         Haptics.click()
                         model.setProfile(next)
                     }
-                    .disabled(model.connection != .ready)
-                    .allowsHitTesting(!model.busy)
+                    .frame(height: 86)
                 } else {
-                    Text("—").font(Plex.display(82))
+                    Text("—")
+                        .font(Plex.display(82))
+                        .padding(.horizontal, 24)
                 }
             }
         }
@@ -1442,6 +1449,229 @@ private struct PagedHeaderTrack<Left: View, Right: View>: View {
 
     var body: some View {
         if page == 0 { left } else { right }
+    }
+}
+#endif
+
+#if canImport(UIKit)
+private final class MultiPageScrollView: UIScrollView {
+    var pageViews: [UIView] = []
+    var currentPage: Int = 0
+    private var laidOutWidth: CGFloat = 0
+    private var displayLink: CADisplayLink?
+    private var animStartTime: CFTimeInterval = 0
+    private var animDuration: CFTimeInterval = 0.45
+    private var animStartX: CGFloat = 0
+    private var animTargetX: CGFloat = 0
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let w = bounds.width
+        let h = bounds.height
+        guard w > 0, h > 0, !pageViews.isEmpty else { return }
+        if abs(laidOutWidth - w) > 0.5 {
+            laidOutWidth = w
+            for (idx, view) in pageViews.enumerated() {
+                view.frame = CGRect(x: CGFloat(idx) * w, y: 0, width: w, height: h)
+            }
+            contentSize = CGSize(width: w * CGFloat(pageViews.count), height: h)
+            setContentOffset(CGPoint(x: CGFloat(currentPage) * w, y: 0), animated: false)
+        }
+    }
+
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        true
+    }
+
+    func animateToPage(_ page: Int, duration: CFTimeInterval = 0.45) {
+        stopSlideAnimation()
+        let w = bounds.width
+        guard w > 0 else { return }
+        currentPage = page
+        animStartX = contentOffset.x
+        animTargetX = CGFloat(page) * w
+        guard abs(animTargetX - animStartX) > 0.5 else { return }
+        animDuration = duration
+        animStartTime = CACurrentMediaTime()
+        let link = CADisplayLink(target: self, selector: #selector(stepSlideAnimation))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    func stopSlideAnimation() {
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    @objc private func stepSlideAnimation() {
+        let elapsed = CACurrentMediaTime() - animStartTime
+        let t = min(1.0, max(0.0, elapsed / animDuration))
+        let eased = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
+        let x = animStartX + (animTargetX - animStartX) * CGFloat(eased)
+        contentOffset = CGPoint(x: x, y: 0)
+        if t >= 1.0 {
+            stopSlideAnimation()
+        }
+    }
+
+    deinit {
+        displayLink?.invalidate()
+    }
+}
+
+private struct SoundStylePageLabel: View {
+    let profile: SoundProfile
+    let tint: Color
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach([82, 78, 74, 70, 66, 62, 58, 54, 50, 46, 42, 38, 34, 30], id: \.self) { size in
+                ZStack(alignment: .leading) {
+                    ForEach(SoundProfile.allCases, id: \.self) { item in
+                        Text(item.label)
+                            .hidden()
+                            .accessibilityHidden(true)
+                    }
+                    Text(profile.label)
+                }
+                .font(Plex.display(CGFloat(size)))
+                .allowsTightening(false)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: true)
+            }
+        }
+        .foregroundStyle(tint)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, 24)
+    }
+}
+
+private struct SoundStylePager: UIViewRepresentable {
+    let profile: SoundProfile
+    let enabled: Bool
+    let tint: Color
+    let reduceMotion: Bool
+    let choose: (SoundProfile) -> Void
+
+    private static let profiles = SoundProfile.allCases
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        var parent: SoundStylePager
+        var hosts: [UIHostingController<SoundStylePageLabel>] = []
+        var lastIndex: Int
+
+        init(_ parent: SoundStylePager) {
+            self.parent = parent
+            self.lastIndex = Self.index(of: parent.profile)
+        }
+
+        static func index(of profile: SoundProfile) -> Int {
+            SoundStylePager.profiles.firstIndex(of: profile) ?? 0
+        }
+
+        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+            (scrollView as? MultiPageScrollView)?.stopSlideAnimation()
+        }
+
+        func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+            syncPage(scrollView)
+        }
+
+        func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+            if !decelerate { syncPage(scrollView) }
+        }
+
+        private func syncPage(_ scrollView: UIScrollView) {
+            let width = scrollView.bounds.width
+            guard width > 0 else { return }
+            let idx = max(0, min(SoundStylePager.profiles.count - 1, Int(round(scrollView.contentOffset.x / width))))
+            if let sv = scrollView as? MultiPageScrollView {
+                sv.currentPage = idx
+            }
+            if idx != lastIndex {
+                lastIndex = idx
+                parent.choose(SoundStylePager.profiles[idx])
+            }
+        }
+
+        @objc func handleTap(_ recognizer: UITapGestureRecognizer) {
+            guard parent.enabled, let sv = recognizer.view as? MultiPageScrollView else { return }
+            let nextIndex = (lastIndex + 1) % SoundStylePager.profiles.count
+            lastIndex = nextIndex
+            if parent.reduceMotion {
+                sv.currentPage = nextIndex
+                sv.setContentOffset(CGPoint(x: CGFloat(nextIndex) * sv.bounds.width, y: 0), animated: false)
+            } else {
+                sv.animateToPage(nextIndex, duration: 0.45)
+            }
+            parent.choose(SoundStylePager.profiles[nextIndex])
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> MultiPageScrollView {
+        let scrollView = MultiPageScrollView()
+        scrollView.isPagingEnabled = true
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.bounces = true
+        scrollView.alwaysBounceVertical = false
+        scrollView.isDirectionalLockEnabled = true
+        scrollView.delaysContentTouches = false
+        scrollView.canCancelContentTouches = true
+        scrollView.backgroundColor = .clear
+        scrollView.currentPage = Coordinator.index(of: profile)
+        scrollView.delegate = context.coordinator
+
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
+        scrollView.addGestureRecognizer(tap)
+
+        var views: [UIView] = []
+        for item in Self.profiles {
+            let host = UIHostingController(rootView: SoundStylePageLabel(profile: item, tint: tint))
+            host.view.backgroundColor = .clear
+            scrollView.addSubview(host.view)
+            context.coordinator.hosts.append(host)
+            views.append(host.view)
+        }
+        scrollView.pageViews = views
+        return scrollView
+    }
+
+    func updateUIView(_ scrollView: MultiPageScrollView, context: Context) {
+        let coord = context.coordinator
+        coord.parent = self
+        scrollView.isScrollEnabled = enabled
+        for (idx, item) in Self.profiles.enumerated() where idx < coord.hosts.count {
+            coord.hosts[idx].rootView = SoundStylePageLabel(profile: item, tint: tint)
+        }
+        let targetIndex = Coordinator.index(of: profile)
+        if coord.lastIndex != targetIndex {
+            coord.lastIndex = targetIndex
+            scrollView.currentPage = targetIndex
+            if scrollView.bounds.width > 0 {
+                if reduceMotion {
+                    scrollView.setContentOffset(CGPoint(x: CGFloat(targetIndex) * scrollView.bounds.width, y: 0), animated: false)
+                } else {
+                    scrollView.animateToPage(targetIndex, duration: 0.45)
+                }
+            }
+        }
+    }
+}
+#else
+private struct SoundStylePager: View {
+    let profile: SoundProfile
+    let enabled: Bool
+    let tint: Color
+    let reduceMotion: Bool
+    let choose: (SoundProfile) -> Void
+
+    var body: some View {
+        ModeCarousel(title: "Sound Style", mode: profile, choose: choose)
+            .padding(.horizontal, 24)
+            .disabled(!enabled)
     }
 }
 #endif
