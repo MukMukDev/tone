@@ -2469,8 +2469,16 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
     private var contentView: UIView?
     private var onDismiss: (() -> Void)?
     private var isCurrentlyPresented = false
-    private var isAnimating = false
     private var isDragging = false
+
+    private var displayLink: CADisplayLink?
+    private var animStartTime: CFTimeInterval = 0
+    private var animDuration: CFTimeInterval = 0.40
+    private var animStartX: CGFloat = 0
+    private var animTargetX: CGFloat = 0
+    private var animStartAlpha: CGFloat = 0
+    private var animTargetAlpha: CGFloat = 0
+    private var animEaseOutOnly = true
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -2497,6 +2505,10 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    deinit {
+        displayLink?.invalidate()
+    }
+
     func attach(contentView: UIView, onDismiss: @escaping () -> Void) {
         self.contentView = contentView
         self.onDismiss = onDismiss
@@ -2508,7 +2520,7 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         scrimView.frame = bounds
-        guard !isAnimating, !isDragging, bounds.width > 0 else { return }
+        guard displayLink == nil, !isDragging, bounds.width > 0 else { return }
         let width = max(0, bounds.width - leadingInset)
         let targetX = isCurrentlyPresented ? leadingInset : bounds.width + 32
         panelContainer.frame = CGRect(x: targetX, y: 0, width: width, height: bounds.height)
@@ -2523,13 +2535,13 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
         let width = max(0, bounds.width - leadingInset)
         guard width > 0 else { return }
 
+        stopAnimation()
+
         if presented {
             // Guarantee starting position is strictly off-screen to the right before animating in
-            if panelContainer.frame.width != width || panelContainer.frame.origin.x < bounds.width {
-                panelContainer.frame = CGRect(x: bounds.width + 32, y: 0, width: width, height: bounds.height)
-                contentView?.frame = panelContainer.bounds
-                scrimView.alpha = 0
-            }
+            panelContainer.frame = CGRect(x: bounds.width + 32, y: 0, width: width, height: bounds.height)
+            contentView?.frame = panelContainer.bounds
+            scrimView.alpha = 0
         }
 
         let targetX = presented ? leadingInset : bounds.width + 32
@@ -2541,17 +2553,50 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
             return
         }
 
-        isAnimating = true
-        let duration: TimeInterval = presented ? 0.38 : 0.28
-        let options: UIView.AnimationOptions = presented
-            ? [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]
-            : [.curveEaseInOut, .beginFromCurrentState]
+        startAnimation(
+            toX: targetX,
+            alpha: targetAlpha,
+            duration: presented ? 0.42 : 0.30,
+            easeOutOnly: presented
+        )
+    }
 
-        UIView.animate(withDuration: duration, delay: 0, options: options) {
-            self.panelContainer.frame = CGRect(x: targetX, y: 0, width: width, height: self.bounds.height)
-            self.scrimView.alpha = targetAlpha
-        } completion: { _ in
-            self.isAnimating = false
+    private func startAnimation(toX: CGFloat, alpha: CGFloat, duration: CFTimeInterval, easeOutOnly: Bool) {
+        stopAnimation()
+        animStartX = panelContainer.frame.origin.x
+        animTargetX = toX
+        animStartAlpha = scrimView.alpha
+        animTargetAlpha = alpha
+        animDuration = duration
+        animEaseOutOnly = easeOutOnly
+        animStartTime = CACurrentMediaTime()
+        let link = CADisplayLink(target: self, selector: #selector(stepAnimation))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    private func stopAnimation() {
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    @objc private func stepAnimation() {
+        let elapsed = CACurrentMediaTime() - animStartTime
+        let t = min(1.0, max(0.0, elapsed / animDuration))
+        let eased: Double
+        if animEaseOutOnly {
+            // Smooth cubic ease-out
+            eased = 1.0 - pow(1.0 - t, 3.0)
+        } else {
+            // Smooth cubic ease-in-out
+            eased = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
+        }
+        let x = animStartX + (animTargetX - animStartX) * CGFloat(eased)
+        let a = animStartAlpha + (animTargetAlpha - animStartAlpha) * CGFloat(eased)
+        panelContainer.frame.origin.x = x
+        scrimView.alpha = a
+        if t >= 1.0 {
+            stopAnimation()
         }
     }
 
@@ -2570,6 +2615,7 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
         let translation = max(0, pan.translation(in: self).x)
         switch pan.state {
         case .began:
+            stopAnimation()
             isDragging = true
         case .changed:
             panelContainer.frame.origin.x = leadingInset + translation
@@ -2581,13 +2627,7 @@ private final class SlideInDrawerHostView: UIView, UIGestureRecognizerDelegate {
             if translation > width * 0.28 || velocity > 500 {
                 onDismiss?()
             } else {
-                isAnimating = true
-                UIView.animate(withDuration: 0.26, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
-                    self.panelContainer.frame.origin.x = self.leadingInset
-                    self.scrimView.alpha = 0.48
-                } completion: { _ in
-                    self.isAnimating = false
-                }
+                startAnimation(toX: leadingInset, alpha: 0.48, duration: 0.26, easeOutOnly: true)
             }
         default:
             break
