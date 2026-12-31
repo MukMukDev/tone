@@ -193,6 +193,7 @@ struct SoundbarView: View {
     @State private var exportFailed = false
     @State private var draft = ""
     @State private var showHeaderButtons = true
+    @State private var showHeaderMenu = true
     @State private var signatureLit = false
     @FocusState private var renameFocused: Bool
     @Namespace private var appearanceNamespace
@@ -249,6 +250,17 @@ struct SoundbarView: View {
                 .refreshable {
                     await refreshAsync()
                 }
+        }
+        .task(id: isReadyForDisplay) {
+            guard isReadyForDisplay else {
+                showHeaderMenu = true
+                return
+            }
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            guard !Task.isCancelled, activeDrawer == nil, showHeaderMenu else { return }
+            withAnimation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.88)) {
+                showHeaderMenu = false
+            }
         }
     }
 
@@ -545,38 +557,85 @@ struct SoundbarView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Button {
-                openDrawer(.devices)
-            } label: {
-                Text("tone.")
-                    .font(.system(size: wordmarkSize, weight: .bold, design: .rounded))
-                    .allowsTightening(false)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(heroColors.wordmark)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens soundbar selection")
+        ZStack {
+            if showHeaderMenu {
+                HStack(alignment: .center, spacing: 10) {
+                    Button {
+                        openDrawer(.devices)
+                    } label: {
+                        wordmark
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens soundbar selection")
 
-            Spacer(minLength: 8)
-            HStack(spacing: 12) {
-                deviceButton
-                Button {
-                    openDrawer(.settings)
-                } label: {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 18, weight: .regular))
-                        .foregroundStyle(heroColors.muted)
-                        .frame(width: 36, height: 44, alignment: .trailing)
-                        .contentShape(Rectangle())
+                    Spacer(minLength: 8)
+                    HStack(spacing: 12) {
+                        deviceButton
+                        Button {
+                            openDrawer(.settings)
+                        } label: {
+                            Image(systemName: "line.3.horizontal")
+                                .font(.system(size: 18, weight: .regular))
+                                .foregroundStyle(heroColors.muted)
+                                .frame(width: 36, height: 44, alignment: .trailing)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Settings")
+                    }
+                    .opacity(showHeaderButtons ? 1 : 0)
+                    .allowsHitTesting(showHeaderButtons)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Settings")
+                .id("header-full")
+                .transition(reduceMotion ? .opacity : .push(from: .trailing))
+            } else {
+                HStack(alignment: .center) {
+                    Button {
+                        Haptics.selection()
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.88)) {
+                            showHeaderMenu = true
+                        }
+                    } label: {
+                        wordmark
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Reveals soundbar and settings controls")
+                    Spacer(minLength: 0)
+                }
+                .id("header-clean")
+                .transition(reduceMotion ? .opacity : .push(from: .leading))
             }
-            .opacity(showHeaderButtons ? 1 : 0)
-            .allowsHitTesting(showHeaderButtons)
         }
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .clipped()
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20)
+                .onEnded { drag in
+                    let dx = drag.translation.width
+                    guard abs(dx) > 28, abs(dx) > abs(drag.translation.height) else { return }
+                    if dx < 0 && !showHeaderMenu {
+                        Haptics.selection()
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.88)) {
+                            showHeaderMenu = true
+                        }
+                    } else if dx > 0 && showHeaderMenu {
+                        Haptics.selection()
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.88)) {
+                            showHeaderMenu = false
+                        }
+                    }
+                }
+        )
+    }
+
+    private var wordmark: some View {
+        Text("tone.")
+            .font(.system(size: wordmarkSize, weight: .bold, design: .rounded))
+            .allowsTightening(false)
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundStyle(heroColors.wordmark)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var deviceButton: some View {

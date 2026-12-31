@@ -1,396 +1,456 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "+5": {},
-    "0": {},
-    "APPEARANCE": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ERSCHEINUNGSBILD"
+  "sourceLanguage" : "en",
+  "strings" : {
+    "—" : {
+
+    },
+    "+5" : {
+
+    },
+    "−5" : {
+
+    },
+    "0" : {
+
+    },
+    "APPEARANCE" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ERSCHEINUNGSBILD"
           }
         }
       }
     },
-    "Audio Format": {},
-    "Auto Volume": {},
-    "Back": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zurück"
+    "Audio Format" : {
+
+    },
+    "Auto Volume" : {
+
+    },
+    "Back" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
           }
         }
       }
     },
-    "Bass": {},
-    "Bluetooth access denied": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bluetooth-Zugriff verweigert"
+    "Bass" : {
+
+    },
+    "Bluetooth access denied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth-Zugriff verweigert"
           }
         }
       }
     },
-    "Bluetooth is off": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bluetooth ist aus"
+    "Bluetooth is off" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth ist aus"
           }
         }
       }
     },
-    "Bluetooth packet log": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bluetooth-Paketlog"
+    "Bluetooth packet log" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth-Paketlog"
           }
         }
       }
     },
-    "Bluetooth unavailable": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bluetooth nicht verfügbar"
+    "Bluetooth unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth nicht verfügbar"
           }
         }
       }
     },
-    "Bluetooth write failed": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bluetooth-Übertragung fehlgeschlagen"
+    "Bluetooth write failed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth-Übertragung fehlgeschlagen"
           }
         }
       }
     },
-    "Bluetooth write timed out": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeitüberschreitung bei Bluetooth"
+    "Bluetooth write timed out" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitüberschreitung bei Bluetooth"
           }
         }
       }
     },
-    "Cancel": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abbrechen"
+    "Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
           }
         }
       }
     },
-    "Choose a soundbar": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Soundbar wählen"
+    "Choose a soundbar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soundbar wählen"
           }
         }
       }
     },
-    "Connected": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verbunden"
+    "Connected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden"
           }
         }
       }
     },
-    "Connecting": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verbinden"
+    "Connecting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden"
           }
         }
       }
     },
-    "DEVICES": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GERÄTE"
+    "Dark" : {
+
+    },
+    "DEVICES" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GERÄTE"
           }
         }
       }
     },
-    "DIAGNOSTICS": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DIAGNOSE"
+    "DIAGNOSTICS" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DIAGNOSE"
           }
         }
       }
     },
-    "Dark": {},
-    "Dialogue Enhancement": {},
-    "Dialogue control value: %@": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dialogue-Rohwert: %@"
+    "Dialogue control value: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dialogue-Rohwert: %@"
           }
         }
       }
     },
-    "Done": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fertig"
+    "Dialogue Enhancement" : {
+
+    },
+    "Done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
           }
         }
       }
     },
-    "Duo": {},
-    "Export Bluetooth log": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bluetooth-Log exportieren"
+    "Duo" : {
+
+    },
+    "Export Bluetooth log" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth-Log exportieren"
           }
         }
       }
     },
-    "Export failed": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export fehlgeschlagen"
+    "Export failed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export fehlgeschlagen"
           }
         }
       }
     },
-    "Glass": {},
-    "LED Light": {},
-    "Light": {},
-    "Movie": {},
-    "Music": {},
-    "NEARBY": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "IN DER NÄHE"
+    "Glass" : {
+
+    },
+    "LED Light" : {
+
+    },
+    "Light" : {
+
+    },
+    "Movie" : {
+
+    },
+    "Music" : {
+
+    },
+    "NEARBY" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IN DER NÄHE"
           }
         }
       }
     },
-    "Nightmode": {},
-    "No packets captured yet.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noch keine Pakete erfasst."
+    "Nightmode" : {
+
+    },
+    "No packets captured yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Pakete erfasst."
           }
         }
       }
     },
-    "No soundbar connected": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Soundbar verbunden"
+    "No soundbar connected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Soundbar verbunden"
           }
         }
       }
     },
-    "OK": {},
-    "Off": {},
-    "On": {},
-    "Opens soundbar selection": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffnet die Soundbar-Auswahl"
+    "Off" : {
+
+    },
+    "OK" : {
+
+    },
+    "On" : {
+
+    },
+    "Opens soundbar selection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Soundbar-Auswahl"
           }
         }
       }
     },
-    "PHILIPS TAB5109": {},
-    "Query source and LED": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quelle und LED abfragen"
+    "Plays a 440 Hz reference tone" : {
+
+    },
+    "Query source and LED" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle und LED abfragen"
           }
         }
       }
     },
-    "Reconnecting": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neu verbinden"
+    "Reconnecting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu verbinden"
           }
         }
       }
     },
-    "Rename": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Umbenennen"
+    "Rename" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umbenennen"
           }
         }
       }
     },
-    "Rename %@": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ umbenennen"
+    "Rename %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ umbenennen"
           }
         }
       }
     },
-    "SAVED": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GESPEICHERT"
+    "Save" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern"
           }
         }
       }
     },
-    "Save": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Speichern"
+    "SAVED" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GESPEICHERT"
           }
         }
       }
     },
-    "Searching for nearby soundbars…": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suche Soundbars in der Nähe…"
+    "Searching for nearby soundbars…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche Soundbars in der Nähe…"
           }
         }
       }
     },
-    "Searching nearby": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suche in der Nähe"
+    "Searching nearby" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche in der Nähe"
           }
         }
       }
     },
-    "Setting up connection": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verbindung wird eingerichtet"
+    "Setting up connection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung wird eingerichtet"
           }
         }
       }
     },
-    "Settings": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einstellungen"
+    "Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen"
           }
         }
       }
     },
-    "Sound Style": {},
-    "Soundbar": {},
-    "Soundbar did not confirm the change": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Soundbar hat die Änderung nicht bestätigt"
+    "Sound Style" : {
+
+    },
+    "Soundbar" : {
+
+    },
+    "Soundbar did not confirm the change" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soundbar hat die Änderung nicht bestätigt"
           }
         }
       }
     },
-    "Soundbar name": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name der Soundbar"
+    "Soundbar name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name der Soundbar"
           }
         }
       }
     },
-    "Soundbar reported a different setting": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Soundbar meldet eine andere Einstellung"
+    "Soundbar reported a different setting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soundbar meldet eine andere Einstellung"
           }
         }
       }
     },
-    "Soundbars": {},
-    "Source": {},
-    "Stadium": {},
-    "Starting Bluetooth": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bluetooth startet"
+    "Soundbars" : {
+
+    },
+    "Source" : {
+
+    },
+    "Stadium" : {
+
+    },
+    "Starting Bluetooth" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth startet"
           }
         }
       }
     },
-    "Surround Sound": {},
-    "System": {},
-    "Treble": {},
-    "Voice": {},
-    "tone.": {},
-    "—": {},
-    "−5": {}
+    "Surround Sound" : {
+
+    },
+    "System" : {
+
+    },
+    "tone." : {
+
+    },
+    "Treble" : {
+
+    },
+    "Voice" : {
+
+    }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }
