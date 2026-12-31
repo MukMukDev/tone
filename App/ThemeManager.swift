@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Theme: String, CaseIterable {
-    case system, paper, carbon, glass, duo
+    case system, paper, carbon, glass
 
     var title: LocalizedStringKey {
         switch self {
@@ -9,33 +9,18 @@ enum Theme: String, CaseIterable {
         case .paper: "Light"
         case .carbon: "Dark"
         case .glass: "Glass"
-        case .duo: "Duo"
         }
     }
 
     var preferredColorScheme: ColorScheme? {
         switch self {
-        case .system, .duo: nil
+        case .system: nil
         case .paper: .light
         case .carbon, .glass: .dark
         }
     }
 
     var isGlass: Bool { self == .glass }
-    var isDuo: Bool { self == .duo }
-
-    static var glassTokens: ThemeTokens {
-        ThemeTokens(background: Color(red: 0.23, green: 0.21, blue: 0.34),
-                    ink: Color.white,
-                    wordmark: Color.white,
-                    muted: Color.white.opacity(0.68),
-                    sliderTrack: Color.white.opacity(0.5),
-                    surface: Color.white.opacity(0.16),
-                    surfaceSelected: Color.white.opacity(0.28),
-                    panel: Color(red: 0.26, green: 0.22, blue: 0.36),
-                    signal: Color.white,
-                    lineOpacity: 0.32)
-    }
 
     func tokens(for colorScheme: ColorScheme) -> ThemeTokens {
         if self == .glass {
@@ -50,7 +35,7 @@ enum Theme: String, CaseIterable {
                                signal: Color.white,
                                lineOpacity: 0.32)
         }
-        let isDark = self == .carbon || ((self == .system || self == .duo) && colorScheme == .dark)
+        let isDark = self == .carbon || (self == .system && colorScheme == .dark)
         if isDark {
             return ThemeTokens(background: Color(white: 16.0 / 255.0),
                                ink: Color(white: 0.88),

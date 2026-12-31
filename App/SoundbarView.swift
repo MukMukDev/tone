@@ -216,7 +216,7 @@ struct SoundbarView: View {
     }
 
     private var colors: ThemeTokens { theme.tokens(for: colorScheme) }
-    private var heroColors: ThemeTokens { theme.isDuo ? Theme.glassTokens : colors }
+    private var heroColors: ThemeTokens { colors }
 
     var body: some View {
         mainScrollView
@@ -303,7 +303,7 @@ struct SoundbarView: View {
                     soundStyleSection
                     lowerControls
                         .padding(.horizontal, 24)
-                        .padding(.top, theme.isDuo ? 26 : 18)
+                        .padding(.top, 18)
                         .padding(.bottom, 28)
                         .frame(maxWidth: 560)
                         .frame(maxWidth: .infinity)
@@ -357,9 +357,7 @@ struct SoundbarView: View {
             .frame(maxWidth: .infinity)
             .foregroundStyle(heroColors.ink)
             .background {
-                if theme.isDuo {
-                    GlassBackground().ignoresSafeArea(edges: .top)
-                } else if !theme.isGlass {
+                if !theme.isGlass {
                     colors.background.ignoresSafeArea(edges: .top)
                 }
             }
@@ -369,24 +367,9 @@ struct SoundbarView: View {
     private var soundStyleSection: some View {
         soundStyleBlock
             .padding(.top, 12)
-            .padding(.bottom, theme.isDuo ? 28 : 0)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
             .foregroundStyle(heroColors.ink)
-            .background {
-                if theme.isDuo {
-                    GlassBackground()
-                        .clipShape(
-                            UnevenRoundedRectangle(
-                                topLeadingRadius: 0,
-                                bottomLeadingRadius: 28,
-                                bottomTrailingRadius: 28,
-                                topTrailingRadius: 0,
-                                style: .continuous
-                            )
-                        )
-                }
-            }
     }
 
     private var soundStyleBlock: some View {
@@ -1147,36 +1130,30 @@ struct SoundbarView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 sectionHeader("APPEARANCE")
-                HStack(spacing: 2) {
+                WrappingFlowLayout(horizontalSpacing: 10, verticalSpacing: 10) {
                     ForEach(Theme.allCases, id: \.rawValue) { option in
                         let isSelected = theme == option
                         Button {
                             Haptics.selection()
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85)) {
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
                                 theme = option
                             }
                         } label: {
                             Text(option.title)
-                                .font(Plex.caption(isSelected ? .semibold : .regular))
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .foregroundStyle(isSelected ? colors.ink : colors.muted)
-                                .background {
-                                    if isSelected {
-                                        Capsule()
-                                            .fill(colors.surfaceSelected)
-                                            .matchedGeometryEffect(id: "appearancePill", in: appearanceNamespace)
-                                    }
-                                }
+                                .font(Plex.subheadline(isSelected ? .semibold : .regular))
+                                .padding(.horizontal, 18)
+                                .frame(minHeight: 40)
+                                .foregroundStyle(isSelected ? colors.background : colors.ink)
+                                .background(
+                                    Capsule()
+                                        .fill(isSelected ? colors.ink : colors.surface)
+                                )
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
                 }
-                .padding(4)
-                .background(colors.surface, in: Capsule())
             }
 
             dottedSeparator
@@ -2229,6 +2206,50 @@ extension SoundProfile: CarouselOption {
     }
 
     var title: LocalizedStringKey { label }
+}
+
+private struct WrappingFlowLayout: Layout {
+    var horizontalSpacing: CGFloat = 10
+    var verticalSpacing: CGFloat = 10
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > maxWidth {
+                x = 0
+                y += rowHeight + verticalSpacing
+                rowHeight = 0
+            }
+            usedWidth = max(usedWidth, x + size.width)
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + horizontalSpacing
+        }
+        return CGSize(width: min(usedWidth, maxWidth), height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + verticalSpacing
+                rowHeight = 0
+            }
+            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + horizontalSpacing
+        }
+    }
 }
 
 #if canImport(UIKit)
