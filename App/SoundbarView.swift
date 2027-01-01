@@ -1640,7 +1640,8 @@ private struct SoundStylePageLabel: View {
         }
         .foregroundStyle(tint)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(.horizontal, 24)
+        .padding(.leading, 20)
+        .padding(.trailing, 24)
     }
 }
 
