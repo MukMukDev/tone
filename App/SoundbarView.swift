@@ -432,11 +432,11 @@ struct SoundbarView: View {
     }
 
     private var lowerControls: some View {
-        VStack(alignment: .leading, spacing: 26) {
+        VStack(alignment: .leading, spacing: 30) {
             if let issue = model.issue {
                 Text(issue).font(.custom(Plex.Face.regular.rawValue, size: 13, relativeTo: .footnote)).foregroundStyle(colors.muted)
             }
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 autoVolumeRow
                 switchRow("Surround Sound", model.state.surround.map { $0 != .off }) {
                     model.setSurround($0 ? .virtualX : .off)
@@ -446,14 +446,12 @@ struct SoundbarView: View {
                 }
             }
             if model.state.bass != nil || model.state.treble != nil {
-                dottedSeparator
-                VStack(spacing: 28) {
+                VStack(spacing: 24) {
                     toneRow("Bass", .bass)
                     toneRow("Treble", .treble)
                 }
             }
-            dottedSeparator
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 switchRow("LED Light", switchValue(model.state.ledCode)) {
                     model.setLED(enabled: $0)
                 }
