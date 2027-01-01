@@ -456,25 +456,17 @@ struct SoundbarView: View {
                 Button {
                     openDrawer(.source)
                 } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    HStack(spacing: 12) {
                         Text("Source")
                         Spacer(minLength: 0)
-                        VStack(alignment: .trailing, spacing: 3) {
-                            if let code = model.state.sourceCode {
-                                Text(verbatim: SoundbarInput(rawValue: code)?.name ?? String(format: "0x%04X", Int(code)))
-                                    .fixedSize()
-                                    .foregroundStyle(colors.ink)
-                            } else {
-                                Text("—")
-                                    .fixedSize()
-                                    .foregroundStyle(colors.muted)
-                            }
-                            if let format = model.state.audioFormatLabel {
-                                Text(verbatim: format)
-                                    .font(Plex.caption())
-                                    .multilineTextAlignment(.trailing)
-                                    .foregroundStyle(colors.muted)
-                            }
+                        if let code = model.state.sourceCode {
+                            Text(verbatim: SoundbarInput(rawValue: code)?.name ?? String(format: "0x%04X", Int(code)))
+                                .fixedSize()
+                                .foregroundStyle(colors.ink)
+                        } else {
+                            Text("—")
+                                .fixedSize()
+                                .foregroundStyle(colors.muted)
                         }
                     }
                     .font(Plex.body())
@@ -625,10 +617,17 @@ struct SoundbarView: View {
         let showMenus = isReadyForDisplay && showHeaderButtons
         let menuInteractive = showMenus && headerPage == 1 && !headerIsDragging
         return PagedHeaderTrack(page: $headerPage, isDragging: $headerIsDragging, reduceMotion: reduceMotion) {
-            // Left page (0): pure tone. wordmark
-            HStack(alignment: .center) {
+            // Left page (0): tone. wordmark + subtle active audio format
+            HStack(alignment: .center, spacing: 12) {
                 wordmark
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+                if isReadyForDisplay, let format = model.state.audioFormatLabel {
+                    Text(verbatim: format)
+                        .font(Plex.caption(.regular))
+                        .foregroundStyle(heroColors.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
             }
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
