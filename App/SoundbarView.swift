@@ -265,7 +265,12 @@ struct SoundbarView: View {
                 syncLiveActivity()
             }
         }
-        .onChange(of: isReadyForDisplay) { _, _ in syncLiveActivity() }
+        .onChange(of: isReadyForDisplay) { _, ready in
+            syncLiveActivity()
+            if ready && ProcessInfo.processInfo.arguments.contains("-ToneDemoSettings") {
+                openDrawer(.settings)
+            }
+        }
         .onChange(of: model.state) { _, _ in syncLiveActivity() }
         .onChange(of: model.currentDevice?.name) { _, _ in syncLiveActivity() }
         .onChange(of: liveActivityEnabled) { _, _ in syncLiveActivity() }
