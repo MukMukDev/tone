@@ -8,10 +8,10 @@ import UIKit
 
 private enum Haptics {
     #if canImport(AVFoundation)
+    private static let audioQueue = DispatchQueue(label: "app.tone.audio", qos: .userInteractive)
+
     private static let configureSession: Void = {
-        DispatchQueue.global(qos: .userInitiated).async {
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-        }
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
     }()
 
     private static let clickPlayer: AVAudioPlayer? = {
@@ -103,9 +103,11 @@ private enum Haptics {
     static func click() {
         impact(.light)
         #if canImport(AVFoundation)
-        if let player = clickPlayer {
-            player.currentTime = 0
-            player.play()
+        audioQueue.async {
+            if let player = clickPlayer {
+                player.currentTime = 0
+                player.play()
+            }
         }
         #endif
     }
@@ -113,9 +115,11 @@ private enum Haptics {
     static func referenceTone() {
         impact(.soft)
         #if canImport(AVFoundation)
-        if let player = tonePlayer {
-            player.currentTime = 0
-            player.play()
+        audioQueue.async {
+            if let player = tonePlayer {
+                player.currentTime = 0
+                player.play()
+            }
         }
         #endif
     }
@@ -476,6 +480,24 @@ struct SoundbarView: View {
                 .buttonStyle(.plain)
                 .disabled(model.connection != .ready)
                 .allowsHitTesting(!model.busy)
+
+                HStack(spacing: 12) {
+                    Text("Audio Format")
+                        .foregroundStyle(colors.ink)
+                    Spacer(minLength: 0)
+                    if let format = model.state.audioFormatLabel {
+                        Text(verbatim: format)
+                            .multilineTextAlignment(.trailing)
+                            .foregroundStyle(colors.muted)
+                    } else {
+                        Text("—")
+                            .fixedSize()
+                            .foregroundStyle(colors.muted)
+                    }
+                }
+                .font(Plex.body())
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityElement(children: .combine)
             }
             footer
         }
@@ -617,17 +639,10 @@ struct SoundbarView: View {
         let showMenus = isReadyForDisplay && showHeaderButtons
         let menuInteractive = showMenus && headerPage == 1 && !headerIsDragging
         return PagedHeaderTrack(page: $headerPage, isDragging: $headerIsDragging, reduceMotion: reduceMotion) {
-            // Left page (0): tone. wordmark + subtle active audio format
-            HStack(alignment: .center, spacing: 12) {
+            // Left page (0): pure tone. wordmark
+            HStack(alignment: .center) {
                 wordmark
-                Spacer(minLength: 8)
-                if isReadyForDisplay, let format = model.state.audioFormatLabel {
-                    Text(verbatim: format)
-                        .font(Plex.caption(.regular))
-                        .foregroundStyle(heroColors.muted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
