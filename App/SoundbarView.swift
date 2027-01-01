@@ -663,15 +663,17 @@ struct SoundbarView: View {
                 .accessibilityHint("Opens soundbar selection")
 
                 Spacer(minLength: 8)
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     deviceButton
                     Button {
                         openDrawer(.settings)
                     } label: {
                         Image(systemName: "line.3.horizontal")
-                            .font(.system(size: 18, weight: .regular))
-                            .foregroundStyle(heroColors.muted)
-                            .frame(width: 36, height: 44, alignment: .trailing)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(heroColors.ink)
+                            .frame(width: 36, height: 36)
+                            .background(heroColors.surface, in: Circle())
+                            .frame(height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -709,7 +711,10 @@ struct SoundbarView: View {
                 }
             }
             .font(Plex.caption(.regular))
-            .foregroundStyle(heroColors.muted)
+            .foregroundStyle(heroColors.ink)
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background(heroColors.surface, in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
