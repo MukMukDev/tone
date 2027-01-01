@@ -39,11 +39,15 @@ private struct ToneLockScreenWidgetView: View {
             case .accessoryCircular:
                 ZStack {
                     AccessoryWidgetBackground()
-                    Text("tone.")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .minimumScaleFactor(0.75)
-                        .lineLimit(1)
-                        .padding(.horizontal, 4)
+                    HStack(spacing: 0) {
+                        Text(".").hidden()
+                        Text("tone")
+                        Text(".")
+                    }
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
+                    .padding(.horizontal, 3)
                 }
             case .accessoryRectangular:
                 HStack(spacing: 10) {
@@ -94,49 +98,50 @@ struct ToneLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ToneActivityAttributes.self) { context in
             // Lock Screen / Notification Banner
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("tone.")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
                         .foregroundStyle(wordmarkAccent)
-                    Text(context.attributes.soundbarName)
-                        .font(.custom("IBMPlexMono-Regular", size: 12))
-                        .foregroundStyle(carbonMuted)
-                        .lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(context.state.source)
-                        .font(.custom("IBMPlexMono-Medium", size: 12))
-                        .foregroundStyle(carbonInk)
+                    Text(context.attributes.soundbarName)
+                        .font(.custom("IBMPlexMono-Regular", size: 13))
+                        .foregroundStyle(carbonMuted)
                         .lineLimit(1)
                 }
 
-                HStack(alignment: .lastTextBaseline, spacing: 10) {
-                    HStack(alignment: .center, spacing: 8) {
-                        Text(context.state.soundStyle)
-                            .font(.custom("IBMPlexMono-Regular", size: 28))
-                            .foregroundStyle(carbonInk)
-                            .lineLimit(1)
-                        autoVolumeBadge(mode: context.state.autoVolumeMode, tint: carbonInk, muted: carbonMuted)
-                    }
+                HStack(alignment: .center, spacing: 12) {
+                    Text(context.state.soundStyle)
+                        .font(.custom("IBMPlexMono-Regular", size: 38))
+                        .foregroundStyle(carbonInk)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 2) {
-                        if let format = context.state.audioFormat, !format.isEmpty {
-                            Text(format)
-                                .font(.custom("IBMPlexMono-Regular", size: 11))
-                                .foregroundStyle(carbonMuted)
-                                .lineLimit(1)
-                        }
-                        if let eqSummary = eqLabel(bass: context.state.bass, treble: context.state.treble) {
-                            Text(eqSummary)
-                                .font(.custom("IBMPlexMono-Regular", size: 11))
-                                .foregroundStyle(carbonMuted)
-                                .lineLimit(1)
-                        }
+                    autoVolumeBadge(mode: context.state.autoVolumeMode, tint: carbonInk, muted: carbonMuted, large: true)
+                }
+
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(context.state.source)
+                        .font(.custom("IBMPlexMono-Medium", size: 13))
+                        .foregroundStyle(carbonInk)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    if let format = context.state.audioFormat, !format.isEmpty {
+                        Text(format)
+                            .font(.custom("IBMPlexMono-Regular", size: 12))
+                            .foregroundStyle(carbonMuted)
+                            .lineLimit(1)
+                    }
+                    if let eqSummary = eqLabel(bass: context.state.bass, treble: context.state.treble) {
+                        Text(eqSummary)
+                            .font(.custom("IBMPlexMono-Regular", size: 12))
+                            .foregroundStyle(carbonMuted)
+                            .lineLimit(1)
                     }
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 18)
             .activityBackgroundTint(carbonBackground)
             .activitySystemActionForegroundColor(carbonInk)
             .widgetURL(URL(string: "tone://open"))
@@ -216,16 +221,16 @@ struct ToneLiveActivity: Widget {
     }
 
     @ViewBuilder
-    private func autoVolumeBadge(mode: String, tint: Color, muted: Color) -> some View {
+    private func autoVolumeBadge(mode: String, tint: Color, muted: Color, large: Bool = false) -> some View {
         switch mode {
         case "night":
             Image(systemName: "moon.fill")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: large ? 17 : 13, weight: .semibold))
                 .foregroundStyle(wordmarkAccent)
         case "auto":
             Circle()
                 .fill(tint)
-                .frame(width: 9, height: 9)
+                .frame(width: large ? 12 : 9, height: large ? 12 : 9)
         default:
             EmptyView()
         }
