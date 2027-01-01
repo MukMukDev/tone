@@ -93,6 +93,15 @@ final class SoundbarViewModel: ObservableObject {
     private var fallbackWorkItem: DispatchWorkItem?
     private var allowAutoSwitch = true
     private var appliedNightScheduleThisSession = false
+    private var styleMemories: [String: StyleMemory] = [:]
+    private let styleMemoryKey = "tone.styleMemory"
+
+    private struct StyleMemory: Codable, Equatable {
+        var surround: UInt16?
+        var dialogue: UInt16?
+        var bass: Int?
+        var treble: Int?
+    }
 
     private struct Operation {
         let feature: PhilipsProtocol.Feature?
@@ -153,6 +162,10 @@ final class SoundbarViewModel: ObservableObject {
         self.store = store
         devices = store?.load() ?? []
         selection = store?.selection ?? demo
+        if let store, let data = store.defaults.data(forKey: styleMemoryKey),
+           let loaded = try? JSONDecoder().decode([String: StyleMemory].self, from: data) {
+            styleMemories = loaded
+        }
         if let demo {
             devices = [SoundbarDevice(id: demo, model: "Philips TAB5109", alias: "Living Room")]
         }
@@ -209,6 +222,7 @@ final class SoundbarViewModel: ObservableObject {
         guard connection == .ready, !busy,
               state.dialogueCode == (enabled ? 1 : 2) else { return }
         issue = nil
+        rememberCurrentStyle(dialogue: target)
         queue.append(Operation(feature: .dialogue, expected: target))
         advance()
     }
@@ -226,6 +240,11 @@ final class SoundbarViewModel: ObservableObject {
               let current = query == .bass ? state.bass : state.treble,
               level != current else { return }
         issue = nil
+        if query == .bass {
+            rememberCurrentStyle(bass: level)
+        } else {
+            rememberCurrentStyle(treble: level)
+        }
         queue.append(Operation(toneQuery: query, expected: UInt16(level + 6)))
         advance()
     }
@@ -247,6 +266,7 @@ final class SoundbarViewModel: ObservableObject {
     func setSurround(_ mode: SurroundMode) {
         guard connection == .ready, !busy, let current = state.surround, current != mode else { return }
         issue = nil
+        rememberCurrentStyle(surround: mode.rawValue)
         queue.append(Operation(feature: .surround, expected: mode.rawValue))
         advance()
     }
@@ -254,8 +274,73 @@ final class SoundbarViewModel: ObservableObject {
     func setProfile(_ profile: SoundProfile) {
         guard connection == .ready, !busy, let current = state.profile, current != profile else { return }
         issue = nil
+        snapshotStyleIfMissing(current)
         queue.append(Operation(feature: .profile, expected: profile.rawValue))
+        if let memory = memoryFor(profile) {
+            if let surround = memory.surround, state.surround?.rawValue != surround {
+                queue.append(Operation(feature: .surround, expected: surround))
+            }
+            if let dialogue = memory.dialogue, state.dialogueCode != dialogue {
+                queue.append(Operation(feature: .dialogue, expected: dialogue))
+            }
+            if let bass = memory.bass, (-5...5).contains(bass), state.bass != bass {
+                queue.append(Operation(toneQuery: .bass, expected: UInt16(bass + 6)))
+            }
+            if let treble = memory.treble, (-5...5).contains(treble), state.treble != treble {
+                queue.append(Operation(toneQuery: .treble, expected: UInt16(treble + 6)))
+            }
+        }
         advance()
+    }
+
+    private func styleMemoryKey(for profile: SoundProfile) -> String? {
+        guard let id = selection else { return nil }
+        return "\(id.uuidString):\(profile.rawValue)"
+    }
+
+    private func memoryFor(_ profile: SoundProfile) -> StyleMemory? {
+        guard store != nil, let key = styleMemoryKey(for: profile) else { return nil }
+        return styleMemories[key]
+    }
+
+    private func snapshotStyleIfMissing(_ profile: SoundProfile) {
+        guard store != nil, let key = styleMemoryKey(for: profile), styleMemories[key] == nil else { return }
+        let snapshot = StyleMemory(
+            surround: state.surround?.rawValue,
+            dialogue: state.dialogueCode,
+            bass: state.bass,
+            treble: state.treble
+        )
+        guard snapshot.surround != nil || snapshot.dialogue != nil
+                || snapshot.bass != nil || snapshot.treble != nil else { return }
+        styleMemories[key] = snapshot
+        persistStyleMemories()
+    }
+
+    private func rememberCurrentStyle(
+        surround: UInt16? = nil,
+        dialogue: UInt16? = nil,
+        bass: Int? = nil,
+        treble: Int? = nil
+    ) {
+        guard store != nil, let profile = state.profile, let key = styleMemoryKey(for: profile) else { return }
+        var memory = styleMemories[key] ?? StyleMemory(
+            surround: state.surround?.rawValue,
+            dialogue: state.dialogueCode,
+            bass: state.bass,
+            treble: state.treble
+        )
+        if let surround { memory.surround = surround }
+        if let dialogue { memory.dialogue = dialogue }
+        if let bass { memory.bass = bass }
+        if let treble { memory.treble = treble }
+        styleMemories[key] = memory
+        persistStyleMemories()
+    }
+
+    private func persistStyleMemories() {
+        guard let store, let data = try? JSONEncoder().encode(styleMemories) else { return }
+        store.defaults.set(data, forKey: styleMemoryKey)
     }
 
     func querySourceAndLight() {
