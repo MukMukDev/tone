@@ -305,7 +305,13 @@ struct SoundbarView: View {
             }
             headerPage = 1
             try? await Task.sleep(nanoseconds: 3_000_000_000)
-            guard !Task.isCancelled, activeDrawer == nil, headerPage == 1 else { return }
+            guard !Task.isCancelled, !drawerVisible, activeDrawer == nil, !headerIsDragging, headerPage == 1 else { return }
+            headerPage = 0
+        }
+        .task(id: drawerVisible) {
+            guard !drawerVisible, isReadyForDisplay, headerPage == 1 else { return }
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, !drawerVisible, activeDrawer == nil, !headerIsDragging, headerPage == 1 else { return }
             headerPage = 0
         }
     }
