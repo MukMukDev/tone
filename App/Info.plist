@@ -4,6 +4,8 @@
 <dict>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>tone. connects to your Philips soundbar to read and change its sound settings.</string>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
     <key>UIAppFonts</key>
     <array>
         <string>IBMPlexMono-Regular.ttf</string>

@@ -196,6 +196,7 @@ struct SoundbarView: View {
     @AppStorage("tone.nightSchedule.enabled") private var nightScheduleEnabled = false
     @AppStorage("tone.nightSchedule.start") private var nightScheduleStart = 22 * 60
     @AppStorage("tone.nightSchedule.end") private var nightScheduleEnd = 7 * 60
+    @AppStorage("tone.liveActivity.enabled") private var liveActivityEnabled = true
     @AppStorage("tone.showTouches") private var showTouches = false
     @ScaledMetric(relativeTo: .largeTitle) private var wordmarkSize = 40.0
     @State private var activeDrawer: Drawer?
@@ -257,8 +258,22 @@ struct SoundbarView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 model.applyNightScheduleIfNeeded()
+                syncLiveActivity()
             }
         }
+        .onChange(of: isReadyForDisplay) { _, _ in syncLiveActivity() }
+        .onChange(of: model.state) { _, _ in syncLiveActivity() }
+        .onChange(of: model.currentDevice?.name) { _, _ in syncLiveActivity() }
+        .onChange(of: liveActivityEnabled) { _, _ in syncLiveActivity() }
+    }
+
+    private func syncLiveActivity() {
+        LiveActivityManager.sync(
+            enabled: liveActivityEnabled,
+            isReady: isReadyForDisplay,
+            soundbarName: model.currentDevice?.name ?? "Soundbar",
+            state: model.state
+        )
     }
 
     @ViewBuilder
@@ -1232,6 +1247,18 @@ struct SoundbarView: View {
                         .font(Plex.caption())
                         .foregroundStyle(colors.muted)
                 }
+            }
+
+            dottedSeparator
+
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("LIVE ACTIVITY")
+                Toggle("Lock Screen & Dynamic Island", isOn: $liveActivityEnabled)
+                    .font(Plex.body())
+                    .toggleStyle(ToneSwitch(ink: colors.ink, surface: colors.background))
+                Text("Shows your connected soundbar, Sound Style, and Nightmode on the Lock Screen for quick access.")
+                    .font(Plex.caption())
+                    .foregroundStyle(colors.muted)
             }
 
             dottedSeparator

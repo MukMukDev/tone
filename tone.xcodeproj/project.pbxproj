@@ -25,7 +25,30 @@
 		000000000000000000000021 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000A /* Assets.xcassets */; };
 		000000000000000000000022 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000B /* Localizable.xcstrings */; };
 		00000000000000000000002A /* PacketTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000C /* PacketTests.swift */; };
+		CD0100000000000000000001 /* ToneActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD0100000000000000000011 /* ToneActivityAttributes.swift */; };
+		CD0100000000000000000002 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD0100000000000000000012 /* LiveActivityManager.swift */; };
+		CD0100000000000000000003 /* ToneWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD0100000000000000000013 /* ToneWidgetsBundle.swift */; };
+		CD0100000000000000000004 /* ToneActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD0100000000000000000011 /* ToneActivityAttributes.swift */; };
+		CD0100000000000000000005 /* IBMPlexMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000000 /* IBMPlexMono-Regular.ttf */; };
+		CD0100000000000000000006 /* IBMPlexMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000001 /* IBMPlexMono-Medium.ttf */; };
+		CD0100000000000000000007 /* IBMPlexMono-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000002 /* IBMPlexMono-SemiBold.ttf */; };
+		CD0100000000000000000008 /* IBMPlexMono-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000003 /* IBMPlexMono-Bold.ttf */; };
+		CD0100000000000000000009 /* ToneWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CD0100000000000000000015 /* ToneWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CD0100000000000000000020 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				CD0100000000000000000009 /* ToneWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXContainerItemProxy section */
 		000000000000000000000028 /* PBXContainerItemProxy */ = {
@@ -34,6 +57,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 000000000000000000000027;
 			remoteInfo = Tone;
+		};
+		CD0100000000000000000021 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000012 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CD0100000000000000000030;
+			remoteInfo = ToneWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -56,6 +86,11 @@
 		00000000000000000000000C /* PacketTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTests.swift; sourceTree = "<group>"; };
 		00000000000000000000000E /* Tone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Tone.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		00000000000000000000000F /* ToneTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = ToneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CD0100000000000000000011 /* ToneActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToneActivityAttributes.swift; sourceTree = "<group>"; };
+		CD0100000000000000000012 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityManager.swift; sourceTree = "<group>"; };
+		CD0100000000000000000013 /* ToneWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToneWidgetsBundle.swift; sourceTree = "<group>"; };
+		CD0100000000000000000014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CD0100000000000000000015 /* ToneWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ToneWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -70,6 +105,8 @@
 				000000000000000000000006 /* SoundbarViewModel.swift */,
 				000000000000000000000007 /* ThemeManager.swift */,
 				000000000000000000000008 /* ToneApp.swift */,
+				CD0100000000000000000011 /* ToneActivityAttributes.swift */,
+				CD0100000000000000000012 /* LiveActivityManager.swift */,
 				00000000000000000000000A /* Assets.xcassets */,
 				00000000000000000000000B /* Localizable.xcstrings */,
 				AB0158800000000000000004 /* OFL.txt */,
@@ -89,11 +126,21 @@
 			path = Tests;
 			sourceTree = "<group>";
 		};
+		CD0100000000000000000016 /* Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				CD0100000000000000000013 /* ToneWidgetsBundle.swift */,
+				CD0100000000000000000014 /* Info.plist */,
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
 		000000000000000000000010 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				00000000000000000000000E /* Tone.app */,
 				00000000000000000000000F /* ToneTests.xctest */,
+				CD0100000000000000000015 /* ToneWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -102,6 +149,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000009 /* App */,
+				CD0100000000000000000016 /* Widgets */,
 				00000000000000000000000D /* Tests */,
 				000000000000000000000010 /* Products */,
 			);
@@ -116,15 +164,33 @@
 			buildPhases = (
 				000000000000000000000020 /* Sources */,
 				000000000000000000000023 /* Resources */,
+				CD0100000000000000000020 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CD0100000000000000000022 /* PBXTargetDependency */,
 			);
 			name = Tone;
 			productName = Tone;
 			productReference = 00000000000000000000000E /* Tone.app */;
 			productType = "com.apple.product-type.application";
+		};
+		CD0100000000000000000030 /* ToneWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CD0100000000000000000035 /* Build configuration list for PBXNativeTarget "ToneWidgets" */;
+			buildPhases = (
+				CD0100000000000000000031 /* Sources */,
+				CD0100000000000000000032 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ToneWidgets;
+			productName = ToneWidgets;
+			productReference = CD0100000000000000000015 /* ToneWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		00000000000000000000002F /* ToneTests */ = {
 			isa = PBXNativeTarget;
@@ -159,6 +225,9 @@
 						CreatedOnToolsVersion = 16.0;
 						TestTargetID = 000000000000000000000027;
 					};
+					CD0100000000000000000030 = {
+						CreatedOnToolsVersion = 16.0;
+					};
 				};
 			};
 			buildConfigurationList = 000000000000000000000015 /* Build configuration list for PBXProject "tone" */;
@@ -175,6 +244,7 @@
 			projectRoot = "";
 			targets = (
 				000000000000000000000027 /* Tone */,
+				CD0100000000000000000030 /* ToneWidgets */,
 				00000000000000000000002F /* ToneTests */,
 			);
 		};
@@ -195,6 +265,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CD0100000000000000000032 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CD0100000000000000000005 /* IBMPlexMono-Regular.ttf in Resources */,
+				CD0100000000000000000006 /* IBMPlexMono-Medium.ttf in Resources */,
+				CD0100000000000000000007 /* IBMPlexMono-SemiBold.ttf in Resources */,
+				CD0100000000000000000008 /* IBMPlexMono-Bold.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -210,6 +291,8 @@
 				00000000000000000000001B /* SoundbarViewModel.swift in Sources */,
 				00000000000000000000001C /* ThemeManager.swift in Sources */,
 				00000000000000000000001D /* ToneApp.swift in Sources */,
+				CD0100000000000000000001 /* ToneActivityAttributes.swift in Sources */,
+				CD0100000000000000000002 /* LiveActivityManager.swift in Sources */,
 				00000000000000000000001E /* Assets.xcassets in Sources */,
 				00000000000000000000001F /* Localizable.xcstrings in Sources */,
 			);
@@ -223,6 +306,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CD0100000000000000000031 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CD0100000000000000000003 /* ToneWidgetsBundle.swift in Sources */,
+				CD0100000000000000000004 /* ToneActivityAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -230,6 +322,11 @@
 			isa = PBXTargetDependency;
 			target = 000000000000000000000027 /* Tone */;
 			targetProxy = 000000000000000000000028 /* PBXContainerItemProxy */;
+		};
+		CD0100000000000000000022 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CD0100000000000000000030 /* ToneWidgets */;
+			targetProxy = CD0100000000000000000021 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -389,6 +486,58 @@
 			};
 			name = Release;
 		};
+		CD0100000000000000000033 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = GSHHR8R2BM;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = tone.;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.tone.tab5109.widgets;
+				PRODUCT_MODULE_NAME = ToneWidgets;
+				PRODUCT_NAME = ToneWidgets;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		CD0100000000000000000034 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = GSHHR8R2BM;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = tone.;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.tone.tab5109.widgets;
+				PRODUCT_MODULE_NAME = ToneWidgets;
+				PRODUCT_NAME = ToneWidgets;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -415,6 +564,15 @@
 			buildConfigurations = (
 				00000000000000000000002C /* Debug */,
 				00000000000000000000002D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CD0100000000000000000035 /* Build configuration list for PBXNativeTarget "ToneWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CD0100000000000000000033 /* Debug */,
+				CD0100000000000000000034 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

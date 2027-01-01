@@ -220,7 +220,18 @@
     },
     "Glass": {},
     "LED Light": {},
+    "LIVE ACTIVITY": {},
     "Light": {},
+    "Lock Screen & Dynamic Island": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperrbildschirm & Dynamic Island"
+          }
+        }
+      }
+    },
     "Movie": {},
     "Music": {},
     "NEARBY": {
@@ -395,6 +406,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Berührungen anzeigen"
+          }
+        }
+      }
+    },
+    "Shows your connected soundbar, Sound Style, and Nightmode on the Lock Screen for quick access.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt die verbundene Soundbar, den Sound Style und Nightmode direkt auf dem Sperrbildschirm."
           }
         }
       }
