@@ -202,14 +202,14 @@ struct ToneLiveActivity: Widget {
                     if context.state.autoVolumeMode == "night" {
                         Image(systemName: "moon.fill")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(wordmarkAccent)
+                            .foregroundStyle(carbonInk)
                     }
                 }
             } minimal: {
                 if context.state.autoVolumeMode == "night" {
                     Image(systemName: "moon.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(wordmarkAccent)
+                        .foregroundStyle(carbonInk)
                 } else {
                     Text("t.")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
@@ -226,7 +226,7 @@ struct ToneLiveActivity: Widget {
         case "night":
             Image(systemName: "moon.fill")
                 .font(.system(size: large ? 17 : 13, weight: .semibold))
-                .foregroundStyle(wordmarkAccent)
+                .foregroundStyle(tint)
         case "auto":
             Circle()
                 .fill(tint)
