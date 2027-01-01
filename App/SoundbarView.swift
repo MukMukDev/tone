@@ -135,6 +135,7 @@ private enum Haptics {
 
 private enum Plex {
     enum Face: String {
+        case extraLight = "IBMPlexMono-ExtraLight"
         case regular = "IBMPlexMono-Regular"
         case medium = "IBMPlexMono-Medium"
         case semibold = "IBMPlexMono-SemiBold"
@@ -154,7 +155,7 @@ private enum Plex {
     }
 
     static func display(_ size: CGFloat) -> Font {
-        .custom(Face.regular.rawValue, fixedSize: size)
+        .custom(Face.extraLight.rawValue, fixedSize: size)
     }
 }
 import UniformTypeIdentifiers
@@ -313,8 +314,8 @@ struct SoundbarView: View {
             guard !Task.isCancelled, !drawerVisible, activeDrawer == nil, !headerIsDragging, headerPage == 1 else { return }
             headerPage = 0
         }
-        .task(id: drawerVisible) {
-            guard !drawerVisible, isReadyForDisplay, headerPage == 1 else { return }
+        .task(id: "\(headerPage)-\(headerIsDragging)-\(drawerVisible)") {
+            guard isReadyForDisplay, headerPage == 1, !headerIsDragging, !drawerVisible else { return }
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             guard !Task.isCancelled, !drawerVisible, activeDrawer == nil, !headerIsDragging, headerPage == 1 else { return }
             headerPage = 0
@@ -822,7 +823,7 @@ struct SoundbarView: View {
     }
 
     private func drawerTitle(_ drawer: Drawer) -> LocalizedStringKey {
-        if drawer == .settings && editing != nil { return "Rename" }
+        if drawer == .devices && editing != nil { return "Rename" }
         switch drawer {
         case .devices: return "Soundbars"
         case .settings: return "Settings"
@@ -851,12 +852,13 @@ struct SoundbarView: View {
     }
 
     private func drawerPanel(_ drawer: Drawer) -> some View {
-        let isRenamePage = drawer == .settings && editing != nil
+        let isRenamePage = drawer == .devices && editing != nil
+        let isDarkSurface = !theme.isGlass && (theme == .carbon || (theme == .system && colorScheme == .dark))
         return ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 HStack(alignment: .center) {
                     Text(drawerTitle(drawer))
-                        .font(.custom(Plex.Face.bold.rawValue, size: 34, relativeTo: .largeTitle))
+                        .font(.custom(Plex.Face.medium.rawValue, size: 34, relativeTo: .largeTitle))
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button {
@@ -873,7 +875,7 @@ struct SoundbarView: View {
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Color(white: 0.08))
                             .frame(width: 44, height: 44)
-                            .background(Color.white, in: Circle())
+                            .background(isDarkSurface ? colors.ink : Color.white, in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(isRenamePage ? "Back" : "Done")
@@ -881,15 +883,15 @@ struct SoundbarView: View {
 
                 switch drawer {
                 case .devices:
-                    quickDeviceList
-                case .source:
-                    sourceDrawerList
-                case .settings:
                     if let device = editing {
                         renamePage(for: device)
                     } else {
-                        settings
+                        quickDeviceList
                     }
+                case .source:
+                    sourceDrawerList
+                case .settings:
+                    settings
                 }
             }
             .padding(.horizontal, 24)
@@ -949,7 +951,7 @@ struct SoundbarView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     sectionHeader("SAVED")
                     ForEach(model.devices) { device in
-                        deviceRow(device, dismissOnSelect: true)
+                        deviceRow(device, dismissOnSelect: true, allowRename: true)
                     }
                 }
             }
@@ -1081,46 +1083,6 @@ struct SoundbarView: View {
         }
     }
 
-    private func savedDeviceRows(dismissOnSelect: Bool) -> some View {
-        ForEach(model.devices) { device in
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .center, spacing: 12) {
-                    Button {
-                        Haptics.selection()
-                        model.select(device)
-                        if dismissOnSelect { closeDrawer() }
-                    } label: {
-                        Text(device.name)
-                            .font(Plex.body())
-                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        draft = device.alias ?? ""
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.88)) {
-                            editing = device
-                        }
-                    } label: {
-                        Text("Rename")
-                            .font(Plex.subheadline(.medium))
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 40)
-                            .foregroundStyle(colors.ink)
-                            .background(colors.surface, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Rename \(device.name)"))
-                }
-                Text(device.shortID)
-                    .font(Plex.caption())
-                    .foregroundStyle(colors.muted)
-                    .padding(.top, -4)
-            }
-        }
-    }
-
     private func timeBinding(_ minutes: Binding<Int>) -> Binding<Date> {
         Binding(
             get: {
@@ -1143,58 +1105,69 @@ struct SoundbarView: View {
             .foregroundStyle(colors.muted)
     }
 
-    private func deviceRow(_ device: SoundbarDevice, dismissOnSelect: Bool = true) -> some View {
-        Button {
-            Haptics.selection()
-            model.select(device)
-            if dismissOnSelect { closeDrawer() }
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .center, spacing: 12) {
-                    Text(device.name)
-                        .font(Plex.body())
-                    Spacer(minLength: 0)
-                    if model.selection == device.id {
-                        Circle()
-                            .fill(colors.ink)
-                            .frame(width: 12, height: 12)
-                            .frame(width: 16, height: 16, alignment: .center)
+    private func deviceRow(_ device: SoundbarDevice, dismissOnSelect: Bool = true, allowRename: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: 8) {
+                Button {
+                    Haptics.selection()
+                    model.select(device)
+                    if dismissOnSelect { closeDrawer() }
+                } label: {
+                    HStack(alignment: .center, spacing: 12) {
+                        Text(device.name)
+                            .font(Plex.body())
+                        Spacer(minLength: 0)
+                        if model.selection == device.id {
+                            Circle()
+                                .fill(colors.ink)
+                                .frame(width: 12, height: 12)
+                                .frame(width: 16, height: 16, alignment: .center)
+                        }
                     }
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(model.selection == device.id ? .isSelected : [])
+
+                if allowRename {
+                    Button {
+                        Haptics.selection()
+                        draft = device.alias ?? ""
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.88)) {
+                            editing = device
+                        }
+                    } label: {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 15, weight: .regular))
+                            .foregroundStyle(colors.muted)
+                            .frame(width: 44, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Rename \(device.name)"))
+                }
+            }
+
+            Button {
+                Haptics.selection()
+                model.select(device)
+                if dismissOnSelect { closeDrawer() }
+            } label: {
                 Text(device.shortID)
                     .font(Plex.caption())
                     .foregroundStyle(colors.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(model.selection == device.id ? .isSelected : [])
+        .padding(.vertical, 4)
     }
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 32) {
-            VStack(alignment: .leading, spacing: 14) {
-                sectionHeader("DEVICES")
-                if model.devices.isEmpty {
-                    Button {
-                        openDrawer(.devices)
-                    } label: {
-                        Text("Choose a soundbar")
-                            .font(Plex.subheadline(.medium))
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 44)
-                            .foregroundStyle(colors.ink)
-                            .background(colors.surface, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    savedDeviceRows(dismissOnSelect: false)
-                }
-            }
-
-            dottedSeparator
-
             VStack(alignment: .leading, spacing: 14) {
                 sectionHeader("APPEARANCE")
                 WrappingFlowLayout(horizontalSpacing: 10, verticalSpacing: 10) {

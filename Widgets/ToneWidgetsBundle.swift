@@ -32,22 +32,30 @@ private struct ToneWidgetProvider: TimelineProvider {
 
 private struct ToneLockScreenWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    private let carbonCircle = Color(white: 0.10)
+    private let wordmarkAccent = Color(red: 1.0, green: 247.0 / 255.0, blue: 140.0 / 255.0)
 
     var body: some View {
         Group {
             switch family {
             case .accessoryCircular:
                 ZStack {
-                    AccessoryWidgetBackground()
-                    HStack(spacing: 0) {
-                        Text(".").hidden()
-                        Text("tone")
-                        Text(".")
+                    if renderingMode == .fullColor {
+                        Circle()
+                            .fill(carbonCircle)
+                    } else {
+                        Circle()
+                            .strokeBorder(.primary.opacity(0.38), lineWidth: 1.5)
                     }
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .minimumScaleFactor(0.7)
-                    .lineLimit(1)
-                    .padding(.horizontal, 3)
+                    Text("tone")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(renderingMode == .fullColor ? wordmarkAccent : .primary)
+                        .widgetAccentable()
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                        .padding(.horizontal, 4)
                 }
             case .accessoryRectangular:
                 HStack(spacing: 10) {
@@ -98,7 +106,7 @@ struct ToneLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ToneActivityAttributes.self) { context in
             // Lock Screen / Notification Banner
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("tone.")
                         .font(.system(size: 22, weight: .bold, design: .rounded))
@@ -119,29 +127,36 @@ struct ToneLiveActivity: Widget {
                     Spacer(minLength: 8)
                     autoVolumeBadge(mode: context.state.autoVolumeMode, tint: carbonInk, muted: carbonMuted, large: true)
                 }
+                .padding(.top, 6)
+                .padding(.bottom, 16)
 
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(context.state.source)
-                        .font(.custom("IBMPlexMono-Medium", size: 13))
-                        .foregroundStyle(carbonInk)
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    if let format = context.state.audioFormat, !format.isEmpty {
-                        Text(format)
-                            .font(.custom("IBMPlexMono-Regular", size: 12))
-                            .foregroundStyle(carbonMuted)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(context.state.source)
+                            .font(.custom("IBMPlexMono-Medium", size: 13))
+                            .foregroundStyle(carbonInk)
                             .lineLimit(1)
+                        if let format = context.state.audioFormat, !format.isEmpty {
+                            Text(format)
+                                .font(.custom("IBMPlexMono-Regular", size: 13))
+                                .foregroundStyle(carbonMuted)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
                     }
+                    Spacer(minLength: 8)
                     if let eqSummary = eqLabel(bass: context.state.bass, treble: context.state.treble) {
                         Text(eqSummary)
-                            .font(.custom("IBMPlexMono-Regular", size: 12))
+                            .font(.custom("IBMPlexMono-Regular", size: 13))
                             .foregroundStyle(carbonMuted)
                             .lineLimit(1)
+                            .layoutPriority(1)
                     }
                 }
             }
             .padding(.horizontal, 22)
-            .padding(.vertical, 18)
+            .padding(.top, 12)
+            .padding(.bottom, 22)
             .activityBackgroundTint(carbonBackground)
             .activitySystemActionForegroundColor(carbonInk)
             .widgetURL(URL(string: "tone://open"))

@@ -8,6 +8,7 @@
     <true/>
     <key>UIAppFonts</key>
     <array>
+        <string>IBMPlexMono-ExtraLight.ttf</string>
         <string>IBMPlexMono-Regular.ttf</string>
         <string>IBMPlexMono-Medium.ttf</string>
         <string>IBMPlexMono-SemiBold.ttf</string>
