@@ -2007,7 +2007,9 @@ private struct ToneSlider: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
     @State private var draft: Int?
+    private enum DragAxis { case undecided, horizontal, vertical }
     @State private var dragging = false
+    @State private var dragAxis: DragAxis = .undecided
 
     private var currentStep: Int {
         draft ?? level ?? 0
@@ -2093,10 +2095,25 @@ private struct ToneSlider: View {
                 }
                 .frame(width: geo.size.width, height: 34, alignment: .leading)
                 .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
+                .onTapGesture(coordinateSpace: .local) { location in
+                    guard isEnabled else { return }
+                    let clamped = min(max(location.x - thumbWidth / 2, 0), usableWidth)
+                    let step = Int((clamped / usableWidth * 10.0).rounded()) - 5
+                    if step != level {
+                        draft = step
+                        commit(step)
+                    }
+                }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 8)
                         .onChanged { drag in
                             guard isEnabled else { return }
+                            if dragAxis == .undecided {
+                                dragAxis = abs(drag.translation.width) >= abs(drag.translation.height)
+                                    ? .horizontal
+                                    : .vertical
+                            }
+                            guard dragAxis == .horizontal else { return }
                             dragging = true
                             let clamped = min(max(drag.location.x - thumbWidth / 2, 0), usableWidth)
                             let step = Int((clamped / usableWidth * 10.0).rounded()) - 5
@@ -2105,7 +2122,10 @@ private struct ToneSlider: View {
                             }
                         }
                         .onEnded { _ in
+                            let wasHorizontal = dragAxis == .horizontal
+                            dragAxis = .undecided
                             dragging = false
+                            guard wasHorizontal else { return }
                             if let draft, draft != level {
                                 commit(draft)
                             } else {
