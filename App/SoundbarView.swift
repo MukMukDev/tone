@@ -653,15 +653,7 @@ struct SoundbarView: View {
         } right: {
             // Right page (1): tone. + soundbar name + burger menu
             HStack(alignment: .center, spacing: 10) {
-                Button {
-                    openDrawer(.devices)
-                } label: {
-                    wordmark
-                }
-                .buttonStyle(.plain)
-                .allowsHitTesting(menuInteractive)
-                .accessibilityHint("Opens soundbar selection")
-
+                wordmark
                 Spacer(minLength: 8)
                 HStack(spacing: 8) {
                     deviceButton
@@ -690,12 +682,19 @@ struct SoundbarView: View {
     }
 
     private var wordmark: some View {
-        Text("tone.")
-            .font(.system(size: wordmarkSize, weight: .bold, design: .rounded))
-            .allowsTightening(false)
-            .fixedSize(horizontal: true, vertical: false)
-            .foregroundStyle(heroColors.wordmark)
-            .accessibilityAddTraits(.isHeader)
+        Button {
+            Haptics.referenceTone()
+        } label: {
+            Text("tone.")
+                .font(.system(size: wordmarkSize, weight: .bold, design: .rounded))
+                .allowsTightening(false)
+                .fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(heroColors.wordmark)
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(!headerIsDragging)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint("Plays a 440 Hz reference tone")
     }
 
     private var deviceButton: some View {
