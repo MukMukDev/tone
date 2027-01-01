@@ -456,17 +456,25 @@ struct SoundbarView: View {
                 Button {
                     openDrawer(.source)
                 } label: {
-                    HStack(spacing: 12) {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text("Source")
                         Spacer(minLength: 0)
-                        if let code = model.state.sourceCode {
-                            Text(verbatim: SoundbarInput(rawValue: code)?.name ?? String(format: "0x%04X", Int(code)))
-                                .fixedSize()
-                                .foregroundStyle(colors.ink)
-                        } else {
-                            Text("—")
-                                .fixedSize()
-                                .foregroundStyle(colors.muted)
+                        VStack(alignment: .trailing, spacing: 3) {
+                            if let code = model.state.sourceCode {
+                                Text(verbatim: SoundbarInput(rawValue: code)?.name ?? String(format: "0x%04X", Int(code)))
+                                    .fixedSize()
+                                    .foregroundStyle(colors.ink)
+                            } else {
+                                Text("—")
+                                    .fixedSize()
+                                    .foregroundStyle(colors.muted)
+                            }
+                            if let format = model.state.audioFormatLabel {
+                                Text(verbatim: format)
+                                    .font(Plex.caption())
+                                    .multilineTextAlignment(.trailing)
+                                    .foregroundStyle(colors.muted)
+                            }
                         }
                     }
                     .font(Plex.body())
@@ -476,24 +484,6 @@ struct SoundbarView: View {
                 .buttonStyle(.plain)
                 .disabled(model.connection != .ready)
                 .allowsHitTesting(!model.busy)
-
-                HStack(spacing: 12) {
-                    Text("Audio Format")
-                        .foregroundStyle(colors.ink)
-                    Spacer(minLength: 0)
-                    if let format = model.state.audioFormatLabel {
-                        Text(verbatim: format)
-                            .multilineTextAlignment(.trailing)
-                            .foregroundStyle(colors.muted)
-                    } else {
-                        Text("—")
-                            .fixedSize()
-                            .foregroundStyle(colors.muted)
-                    }
-                }
-                .font(Plex.body())
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .accessibilityElement(children: .combine)
             }
             footer
         }
