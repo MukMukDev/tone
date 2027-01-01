@@ -7,6 +7,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         .portrait
     }
+
+    func applicationWillTerminate(_ application: UIApplication) {
+        LiveActivityManager.endAll()
+    }
 }
 #endif
 

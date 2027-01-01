@@ -8,6 +8,7 @@ enum LiveActivityManager {
     #if canImport(ActivityKit)
     private static var lastState: ToneActivityAttributes.ContentState?
     private static var lastSoundbarName: String?
+    private static var disconnectWorkItem: DispatchWorkItem?
 
     static func sync(
         enabled: Bool,
@@ -20,7 +21,13 @@ enum LiveActivityManager {
             endAll()
             return
         }
-        guard isReady, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard isReady else {
+            scheduleEndAfterDisconnect()
+            return
+        }
+        disconnectWorkItem?.cancel()
+        disconnectWorkItem = nil
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
         let styleName: String = {
             switch state.profile {
@@ -89,8 +96,20 @@ enum LiveActivityManager {
         }
     }
 
+    private static func scheduleEndAfterDisconnect() {
+        guard disconnectWorkItem == nil, !Activity<ToneActivityAttributes>.activities.isEmpty else { return }
+        let work = DispatchWorkItem {
+            disconnectWorkItem = nil
+            endAll()
+        }
+        disconnectWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: work)
+    }
+
     static func endAll() {
         guard #available(iOS 16.2, *) else { return }
+        disconnectWorkItem?.cancel()
+        disconnectWorkItem = nil
         lastState = nil
         lastSoundbarName = nil
         for activity in Activity<ToneActivityAttributes>.activities {
