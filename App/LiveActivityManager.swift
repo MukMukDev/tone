@@ -104,32 +104,25 @@ enum LiveActivityManager {
     static func handleDisconnect(immediate: Bool) {
         guard #available(iOS 16.2, *) else { return }
         guard !Activity<ToneActivityAttributes>.activities.isEmpty else { return }
-        if immediate {
+
+        #if canImport(UIKit)
+        let isBackground = UIApplication.shared.applicationState == .background
+        #else
+        let isBackground = false
+        #endif
+
+        if immediate || isBackground {
             endAll()
             return
         }
         guard disconnectWorkItem == nil else { return }
-
-        #if canImport(UIKit)
-        let isBackground = UIApplication.shared.applicationState == .background
-        if backgroundTaskID == .invalid {
-            backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "EndToneLiveActivity") {
-                Task { @MainActor in
-                    endAll()
-                }
-            }
-        }
-        let delay: TimeInterval = isBackground ? 2.0 : 10.0
-        #else
-        let delay: TimeInterval = 10.0
-        #endif
 
         let work = DispatchWorkItem {
             disconnectWorkItem = nil
             endAll()
         }
         disconnectWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10.0, execute: work)
     }
 
     private static func cancelPendingDisconnect() {

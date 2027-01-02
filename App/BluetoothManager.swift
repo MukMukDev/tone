@@ -23,7 +23,11 @@ final class BluetoothManager: NSObject, SoundbarTransport {
 
     override init() {
         super.init()
-        central = CBCentralManager(delegate: self, queue: .main)
+        central = CBCentralManager(
+            delegate: self,
+            queue: .main,
+            options: [CBCentralManagerOptionRestoreIdentifierKey: "app.tone.central"]
+        )
     }
 
     func select(_ id: UUID?) {
@@ -129,6 +133,21 @@ final class BluetoothManager: NSObject, SoundbarTransport {
 }
 
 extension BluetoothManager: CBCentralManagerDelegate {
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        guard let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral],
+              let peripheral = peripherals.first else {
+            Task { @MainActor in LiveActivityManager.endAll() }
+            return
+        }
+        known[peripheral.identifier] = peripheral
+        selected = peripheral.identifier
+        current = peripheral
+        peripheral.delegate = self
+        if peripheral.state != .connected {
+            Task { @MainActor in LiveActivityManager.endAll() }
+        }
+    }
+
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state == .poweredOn {
             connectOrScan()

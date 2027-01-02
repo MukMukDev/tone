@@ -90,6 +90,17 @@ private enum Haptics {
         player?.prepareToPlay()
         return player
     }()
+
+    private static let styleSwitchPlayer: AVAudioPlayer? = {
+        _ = configureSession
+        guard let url = Bundle.main.url(forResource: "style-switch", withExtension: "wav") else {
+            return nil
+        }
+        let player = try? AVAudioPlayer(contentsOf: url)
+        player?.volume = 0.75
+        player?.prepareToPlay()
+        return player
+    }()
     #endif
 
     static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
@@ -117,6 +128,18 @@ private enum Haptics {
         #if canImport(AVFoundation)
         audioQueue.async {
             if let player = tonePlayer {
+                player.currentTime = 0
+                player.play()
+            }
+        }
+        #endif
+    }
+
+    static func styleSwitch() {
+        impact(.medium)
+        #if canImport(AVFoundation)
+        audioQueue.async {
+            if let player = styleSwitchPlayer {
                 player.currentTime = 0
                 player.play()
             }
@@ -435,7 +458,7 @@ struct SoundbarView: View {
                         weight: soundStyleWeight,
                         reduceMotion: reduceMotion,
                         onToggleWeight: {
-                            Haptics.impact(.medium)
+                            Haptics.click()
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
                                 soundStyleWeight = soundStyleWeight.toggled
                             }
@@ -700,7 +723,7 @@ struct SoundbarView: View {
 
     private var wordmark: some View {
         Button {
-            Haptics.referenceTone()
+            Haptics.styleSwitch()
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
                 typographyFamily = typographyFamily.next
             }
