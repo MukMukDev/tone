@@ -198,6 +198,9 @@ struct SoundbarView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("tone.theme") private var theme = Theme.system
+    @AppStorage("tone.waveformStyle") private var waveformStyle = WaveformStyle.dots
+    @AppStorage("tone.typographyFamily") private var typographyFamily = TypographyFamily.mono
+    @AppStorage("tone.soundStyleWeight") private var soundStyleWeight = SoundStyleWeight.light
     @AppStorage("tone.nightSchedule.enabled") private var nightScheduleEnabled = false
     @AppStorage("tone.nightSchedule.start") private var nightScheduleStart = 22 * 60
     @AppStorage("tone.nightSchedule.end") private var nightScheduleEnd = 7 * 60
@@ -419,7 +422,7 @@ struct SoundbarView: View {
             .padding(.bottom, 8)
             ZStack(alignment: .leading) {
                 if let profile = model.state.profile {
-                    SoundStyleGraph(profile: profile, tint: heroColors.ink)
+                    SoundStyleGraph(profile: profile, tint: heroColors.ink, style: waveformStyle)
                         .frame(height: 86)
                         .padding(.horizontal, 24)
                         .allowsHitTesting(false)
@@ -428,7 +431,15 @@ struct SoundbarView: View {
                         profile: profile,
                         enabled: model.connection == .ready && !model.busy,
                         tint: heroColors.ink,
-                        reduceMotion: reduceMotion
+                        family: typographyFamily,
+                        weight: soundStyleWeight,
+                        reduceMotion: reduceMotion,
+                        onToggleWeight: {
+                            Haptics.impact(.medium)
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                                soundStyleWeight = soundStyleWeight.toggled
+                            }
+                        }
                     ) { next in
                         Haptics.click()
                         model.setProfile(next)
@@ -436,7 +447,7 @@ struct SoundbarView: View {
                     .frame(height: 86)
                 } else {
                     Text("—")
-                        .font(Plex.display(82))
+                        .font(typographyFamily.soundStyleFont(size: 82, weight: soundStyleWeight))
                         .padding(.horizontal, 24)
                 }
             }
@@ -690,9 +701,12 @@ struct SoundbarView: View {
     private var wordmark: some View {
         Button {
             Haptics.referenceTone()
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                typographyFamily = typographyFamily.next
+            }
         } label: {
             Text("tone.")
-                .font(.system(size: wordmarkSize, weight: .bold, design: .rounded))
+                .font(typographyFamily.wordmarkFont(size: wordmarkSize))
                 .allowsTightening(false)
                 .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(heroColors.wordmark)
@@ -700,7 +714,7 @@ struct SoundbarView: View {
         .buttonStyle(.plain)
         .allowsHitTesting(!headerIsDragging)
         .accessibilityAddTraits(.isHeader)
-        .accessibilityHint("Plays a 440 Hz reference tone")
+        .accessibilityHint("Plays a 440 Hz reference tone and switches typography family")
     }
 
     private var deviceButton: some View {
@@ -1199,6 +1213,66 @@ struct SoundbarView: View {
             dottedSeparator
 
             VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("WAVEFORM")
+                WrappingFlowLayout(horizontalSpacing: 10, verticalSpacing: 10) {
+                    ForEach(WaveformStyle.allCases, id: \.rawValue) { option in
+                        let isSelected = waveformStyle == option
+                        Button {
+                            Haptics.selection()
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                                waveformStyle = option
+                            }
+                        } label: {
+                            Text(option.title)
+                                .font(Plex.subheadline(isSelected ? .semibold : .regular))
+                                .padding(.horizontal, 18)
+                                .frame(minHeight: 40)
+                                .foregroundStyle(isSelected ? colors.background : colors.ink)
+                                .background(
+                                    Capsule()
+                                        .fill(isSelected ? colors.ink : colors.surface)
+                                )
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+            }
+
+            dottedSeparator
+
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("SOUND STYLE")
+                WrappingFlowLayout(horizontalSpacing: 10, verticalSpacing: 10) {
+                    ForEach(SoundStyleWeight.allCases, id: \.rawValue) { option in
+                        let isSelected = soundStyleWeight == option
+                        Button {
+                            Haptics.selection()
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                                soundStyleWeight = option
+                            }
+                        } label: {
+                            Text(option.title)
+                                .font(Plex.subheadline(isSelected ? .semibold : .regular))
+                                .padding(.horizontal, 18)
+                                .frame(minHeight: 40)
+                                .foregroundStyle(isSelected ? colors.background : colors.ink)
+                                .background(
+                                    Capsule()
+                                        .fill(isSelected ? colors.ink : colors.surface)
+                                )
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+            }
+
+            dottedSeparator
+
+            VStack(alignment: .leading, spacing: 14) {
                 sectionHeader("NIGHTMODE SCHEDULE")
                 Toggle("Automatic Nightmode", isOn: $nightScheduleEnabled)
                     .font(Plex.body())
@@ -1590,9 +1664,64 @@ private final class MultiPageScrollView: UIScrollView {
     }
 }
 
+private enum SoundStyleWeight: String, CaseIterable {
+    case light, bold
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .light: "Light"
+        case .bold: "Bold"
+        }
+    }
+
+    var toggled: Self {
+        self == .light ? .bold : .light
+    }
+}
+
+private enum TypographyFamily: String, CaseIterable {
+    case mono, rounded, inriaSerif
+
+    func wordmarkFont(size: CGFloat) -> Font {
+        switch self {
+        case .mono:
+            .custom(Plex.Face.bold.rawValue, size: size * 0.92)
+        case .rounded:
+            .system(size: size, weight: .bold, design: .rounded)
+        case .inriaSerif:
+            .custom("InriaSerif-Bold", size: size * 1.04)
+        }
+    }
+
+    func soundStyleFont(size: CGFloat, weight: SoundStyleWeight) -> Font {
+        switch (self, weight) {
+        case (.mono, .light):
+            Plex.display(size)
+        case (.mono, .bold):
+            .custom(Plex.Face.bold.rawValue, fixedSize: size)
+        case (.rounded, .light):
+            .system(size: size, weight: .thin, design: .rounded)
+        case (.rounded, .bold):
+            .system(size: size, weight: .bold, design: .rounded)
+        case (.inriaSerif, .light):
+            .custom("InriaSerif-Light", fixedSize: size * 1.04)
+        case (.inriaSerif, .bold):
+            .custom("InriaSerif-Bold", fixedSize: size * 1.04)
+        }
+    }
+
+    var next: Self {
+        let all = Self.allCases
+        let idx = all.firstIndex(of: self) ?? 0
+        return all[(idx + 1) % all.count]
+    }
+}
+
 private struct SoundStylePageLabel: View {
     let profile: SoundProfile
     let tint: Color
+    let family: TypographyFamily
+    let weight: SoundStyleWeight
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -1605,7 +1734,7 @@ private struct SoundStylePageLabel: View {
                     }
                     Text(profile.label)
                 }
-                .font(Plex.display(CGFloat(size)))
+                .font(family.soundStyleFont(size: CGFloat(size), weight: weight))
                 .allowsTightening(false)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: true)
@@ -1622,7 +1751,10 @@ private struct SoundStylePager: UIViewRepresentable {
     let profile: SoundProfile
     let enabled: Bool
     let tint: Color
+    let family: TypographyFamily
+    let weight: SoundStyleWeight
     let reduceMotion: Bool
+    let onToggleWeight: () -> Void
     let choose: (SoundProfile) -> Void
 
     private static let profiles = SoundProfile.allCases
@@ -1706,6 +1838,11 @@ private struct SoundStylePager: UIViewRepresentable {
             }
             parent.choose(SoundStylePager.profiles[nextRealIndex])
         }
+
+        @objc func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
+            guard recognizer.state == .began else { return }
+            parent.onToggleWeight()
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -1724,12 +1861,17 @@ private struct SoundStylePager: UIViewRepresentable {
         scrollView.currentPage = Coordinator.realIndex(of: profile) + 1
         scrollView.delegate = context.coordinator
 
+        let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+        longPress.minimumPressDuration = 0.45
+        scrollView.addGestureRecognizer(longPress)
+
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
+        tap.require(toFail: longPress)
         scrollView.addGestureRecognizer(tap)
 
         var views: [UIView] = []
         for item in Self.loopProfiles {
-            let host = UIHostingController(rootView: SoundStylePageLabel(profile: item, tint: tint))
+            let host = UIHostingController(rootView: SoundStylePageLabel(profile: item, tint: tint, family: family, weight: weight))
             host.view.backgroundColor = .clear
             scrollView.addSubview(host.view)
             context.coordinator.hosts.append(host)
@@ -1744,7 +1886,7 @@ private struct SoundStylePager: UIViewRepresentable {
         coord.parent = self
         scrollView.isScrollEnabled = enabled
         for (idx, item) in Self.loopProfiles.enumerated() where idx < coord.hosts.count {
-            coord.hosts[idx].rootView = SoundStylePageLabel(profile: item, tint: tint)
+            coord.hosts[idx].rootView = SoundStylePageLabel(profile: item, tint: tint, family: family, weight: weight)
         }
         let targetRealIndex = Coordinator.realIndex(of: profile)
         // Wait until any in-flight BLE write finishes so the pager never snaps back to the old profile.
@@ -1767,7 +1909,10 @@ private struct SoundStylePager: View {
     let profile: SoundProfile
     let enabled: Bool
     let tint: Color
+    let family: TypographyFamily
+    let weight: SoundStyleWeight
     let reduceMotion: Bool
+    let onToggleWeight: () -> Void
     let choose: (SoundProfile) -> Void
 
     var body: some View {
@@ -1871,9 +2016,21 @@ private struct PulsingStatusText: View {
     }
 }
 
+private enum WaveformStyle: String, CaseIterable {
+    case dots, line
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .dots: "Dots"
+        case .line: "Line"
+        }
+    }
+}
+
 private struct SoundStyleGraph: View {
     let profile: SoundProfile
     let tint: Color
+    let style: WaveformStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var curve: EQCurve {
@@ -1890,17 +2047,24 @@ private struct SoundStyleGraph: View {
     }
 
     var body: some View {
-        ZStack {
-            EQCurveFillShape(curve: curve)
-                .fill(
-                    LinearGradient(
-                        colors: [tint.opacity(0.13), tint.opacity(0.0)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-            EQCurveStrokeShape(curve: curve)
-                .stroke(tint.opacity(0.22), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+        Group {
+            switch style {
+            case .dots:
+                EQDotMatrixView(curve: curve, tint: tint)
+            case .line:
+                ZStack {
+                    EQCurveFillShape(curve: curve)
+                        .fill(
+                            LinearGradient(
+                                colors: [tint.opacity(0.13), tint.opacity(0.0)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    EQCurveStrokeShape(curve: curve)
+                        .stroke(tint.opacity(0.22), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                }
+            }
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: profile)
     }
@@ -1909,6 +2073,16 @@ private struct SoundStyleGraph: View {
 private struct EQCurve: Equatable {
     var p0, p1, p2, p3, p4, p5: CGFloat
     var points: [CGFloat] { [p0, p1, p2, p3, p4, p5] }
+
+    func value(at u: CGFloat) -> CGFloat {
+        let clamped = min(1, max(0, u))
+        let pts = points
+        let scaled = clamped * CGFloat(pts.count - 1)
+        let idx = min(pts.count - 2, Int(floor(scaled)))
+        let t = scaled - CGFloat(idx)
+        let s = t * t * (3.0 - 2.0 * t)
+        return pts[idx] * (1.0 - s) + pts[idx + 1] * s
+    }
 }
 
 private struct EQCurveAnimatableData: VectorArithmetic {
@@ -1932,6 +2106,54 @@ private struct EQCurveAnimatableData: VectorArithmetic {
 
     var magnitudeSquared: Double {
         p0 * p0 + p1 * p1 + p2 * p2 + p3 * p3 + p4 * p4 + p5 * p5
+    }
+}
+
+private struct EQDotMatrixView: View, Animatable {
+    var curve: EQCurve
+    let tint: Color
+
+    var animatableData: EQCurveAnimatableData {
+        get { EQCurveAnimatableData(p0: curve.p0, p1: curve.p1, p2: curve.p2, p3: curve.p3, p4: curve.p4, p5: curve.p5) }
+        set { curve = EQCurve(p0: newValue.p0, p1: newValue.p1, p2: newValue.p2, p3: newValue.p3, p4: newValue.p4, p5: newValue.p5) }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            guard size.width > 0, size.height > 0 else { return }
+            let spacing: CGFloat = 3.2
+            let dotSize: CGFloat = 1.4
+            let radius = dotSize / 2.0
+
+            let cols = max(1, Int(floor((size.width - dotSize) / spacing)) + 1)
+            let rows = max(1, Int(floor((size.height - dotSize) / spacing)) + 1)
+            let offsetX = (size.width - CGFloat(cols - 1) * spacing) / 2.0
+            let offsetY = (size.height - CGFloat(rows - 1) * spacing) / 2.0
+
+            for col in 0..<cols {
+                let cx = offsetX + CGFloat(col) * spacing
+                let u = cols > 1 ? CGFloat(col) / CGFloat(cols - 1) : 0.5
+                let val = curve.value(at: u)
+                let topY = size.height - (0.12 + val * 0.76) * size.height
+
+                for row in 0..<rows {
+                    let cy = offsetY + CGFloat(row) * spacing
+                    guard cy >= topY else { continue }
+
+                    let isCrest = (cy - topY) < spacing
+                    let depth = (cy - topY) / max(1, size.height - topY)
+                    let bottomFade = max(0, 1.0 - pow(cy / size.height, 2.4))
+                    let baseAlpha: Double = isCrest
+                        ? 0.78
+                        : 0.58 * pow(max(0, 1.0 - Double(depth)), 1.15)
+                    let alpha = baseAlpha * Double(bottomFade)
+                    guard alpha > 0.01 else { continue }
+
+                    let dotRect = CGRect(x: cx - radius, y: cy - radius, width: dotSize, height: dotSize)
+                    context.fill(Path(ellipseIn: dotRect), with: .color(tint.opacity(alpha)))
+                }
+            }
+        }
     }
 }
 
@@ -2073,7 +2295,7 @@ private struct ToneSlider: View {
             GeometryReader { geo in
                 let thumbWidth: CGFloat = 28
                 let thumbHeight: CGFloat = 20
-                let grooveHeight: CGFloat = 8
+                let grooveHeight: CGFloat = 6
                 let usableWidth = max(1, geo.size.width - thumbWidth)
                 let fraction = CGFloat(currentStep + 5) / 10.0
                 let thumbX = fraction * usableWidth

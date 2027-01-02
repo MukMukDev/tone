@@ -6,6 +6,10 @@
     <string>tone. connects to your Philips soundbar to read and change its sound settings.</string>
     <key>NSSupportsLiveActivities</key>
     <true/>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>bluetooth-central</string>
+    </array>
     <key>UIAppFonts</key>
     <array>
         <string>IBMPlexMono-ExtraLight.ttf</string>
@@ -13,6 +17,8 @@
         <string>IBMPlexMono-Medium.ttf</string>
         <string>IBMPlexMono-SemiBold.ttf</string>
         <string>IBMPlexMono-Bold.ttf</string>
+        <string>InriaSerif-Light.ttf</string>
+        <string>InriaSerif-Bold.ttf</string>
     </array>
     <key>UISupportedInterfaceOrientations</key>
     <array>

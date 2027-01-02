@@ -2,6 +2,9 @@ import Foundation
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @MainActor
 enum LiveActivityManager {
@@ -9,6 +12,9 @@ enum LiveActivityManager {
     private static var lastState: ToneActivityAttributes.ContentState?
     private static var lastSoundbarName: String?
     private static var disconnectWorkItem: DispatchWorkItem?
+    #if canImport(UIKit)
+    private static var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+    #endif
 
     static func sync(
         enabled: Bool,
@@ -22,11 +28,10 @@ enum LiveActivityManager {
             return
         }
         guard isReady else {
-            scheduleEndAfterDisconnect()
+            handleDisconnect(immediate: false)
             return
         }
-        disconnectWorkItem?.cancel()
-        disconnectWorkItem = nil
+        cancelPendingDisconnect()
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
         let styleName: String = {
@@ -96,14 +101,41 @@ enum LiveActivityManager {
         }
     }
 
-    private static func scheduleEndAfterDisconnect() {
-        guard disconnectWorkItem == nil, !Activity<ToneActivityAttributes>.activities.isEmpty else { return }
+    static func handleDisconnect(immediate: Bool) {
+        guard #available(iOS 16.2, *) else { return }
+        guard !Activity<ToneActivityAttributes>.activities.isEmpty else { return }
+        if immediate {
+            endAll()
+            return
+        }
+        guard disconnectWorkItem == nil else { return }
+
+        #if canImport(UIKit)
+        let isBackground = UIApplication.shared.applicationState == .background
+        if backgroundTaskID == .invalid {
+            backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "EndToneLiveActivity") {
+                Task { @MainActor in
+                    endAll()
+                }
+            }
+        }
+        let delay: TimeInterval = isBackground ? 2.0 : 10.0
+        #else
+        let delay: TimeInterval = 10.0
+        #endif
+
         let work = DispatchWorkItem {
             disconnectWorkItem = nil
             endAll()
         }
         disconnectWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private static func cancelPendingDisconnect() {
+        disconnectWorkItem?.cancel()
+        disconnectWorkItem = nil
+        endBackgroundTaskIfNeeded()
     }
 
     static func endAll() {
@@ -112,12 +144,40 @@ enum LiveActivityManager {
         disconnectWorkItem = nil
         lastState = nil
         lastSoundbarName = nil
-        for activity in Activity<ToneActivityAttributes>.activities {
-            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        let activities = Activity<ToneActivityAttributes>.activities
+        guard !activities.isEmpty else {
+            endBackgroundTaskIfNeeded()
+            return
         }
+        #if canImport(UIKit)
+        if backgroundTaskID == .invalid {
+            backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "EndToneLiveActivity") {
+                Task { @MainActor in
+                    endBackgroundTaskIfNeeded()
+                }
+            }
+        }
+        #endif
+        Task { @MainActor in
+            for activity in activities {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+            endBackgroundTaskIfNeeded()
+        }
+    }
+
+    private static func endBackgroundTaskIfNeeded() {
+        #if canImport(UIKit)
+        if backgroundTaskID != .invalid {
+            let id = backgroundTaskID
+            backgroundTaskID = .invalid
+            UIApplication.shared.endBackgroundTask(id)
+        }
+        #endif
     }
     #else
     static func sync(enabled: Bool, isReady: Bool, soundbarName: String, state: SoundbarState) {}
+    static func handleDisconnect(immediate: Bool) {}
     static func endAll() {}
     #endif
 }

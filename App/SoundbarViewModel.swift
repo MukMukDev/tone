@@ -465,7 +465,11 @@ final class SoundbarViewModel: ObservableObject {
             appliedNightScheduleThisSession = false
             requestedMode = nil
             state = SoundbarState()
-            if [.bluetoothOff, .unauthorized, .unsupported].contains(newState) {
+            let bluetoothUnavailable = [.bluetoothOff, .unauthorized, .unsupported].contains(newState)
+            Task { @MainActor in
+                LiveActivityManager.handleDisconnect(immediate: bluetoothUnavailable)
+            }
+            if bluetoothUnavailable {
                 autoSwitchWorkItem?.cancel()
                 fallbackWorkItem?.cancel()
                 showSavedChoices = false

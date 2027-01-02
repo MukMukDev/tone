@@ -13,6 +13,8 @@
 		AB0158900000000000000001 /* IBMPlexMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000001 /* IBMPlexMono-Medium.ttf */; };
 		AB0158900000000000000000 /* IBMPlexMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000000 /* IBMPlexMono-Regular.ttf */; };
 		AB0158900000000000000005 /* IBMPlexMono-ExtraLight.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000005 /* IBMPlexMono-ExtraLight.ttf */; };
+		AB0158900000000000000006 /* InriaSerif-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000006 /* InriaSerif-Light.ttf */; };
+		AB0158900000000000000007 /* InriaSerif-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000007 /* InriaSerif-Bold.ttf */; };
 		000000000000000000000016 /* BluetoothManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* BluetoothManager.swift */; };
 		000000000000000000000017 /* Packet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000002 /* Packet.swift */; };
 		000000000000000000000018 /* PhilipsProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* PhilipsProtocol.swift */; };
@@ -75,6 +77,8 @@
 		AB0158800000000000000001 /* IBMPlexMono-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fonts/IBMPlexMono-Medium.ttf"; sourceTree = "<group>"; };
 		AB0158800000000000000000 /* IBMPlexMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fonts/IBMPlexMono-Regular.ttf"; sourceTree = "<group>"; };
 		AB0158800000000000000005 /* IBMPlexMono-ExtraLight.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fonts/IBMPlexMono-ExtraLight.ttf"; sourceTree = "<group>"; };
+		AB0158800000000000000006 /* InriaSerif-Light.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fonts/InriaSerif-Light.ttf"; sourceTree = "<group>"; };
+		AB0158800000000000000007 /* InriaSerif-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fonts/InriaSerif-Bold.ttf"; sourceTree = "<group>"; };
 		000000000000000000000001 /* BluetoothManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothManager.swift; sourceTree = "<group>"; };
 		000000000000000000000002 /* Packet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packet.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* PhilipsProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhilipsProtocol.swift; sourceTree = "<group>"; };
@@ -117,6 +121,8 @@
 				AB0158800000000000000001 /* IBMPlexMono-Medium.ttf */,
 				AB0158800000000000000000 /* IBMPlexMono-Regular.ttf */,
 				AB0158800000000000000005 /* IBMPlexMono-ExtraLight.ttf */,
+				AB0158800000000000000006 /* InriaSerif-Light.ttf */,
+				AB0158800000000000000007 /* InriaSerif-Bold.ttf */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -266,6 +272,8 @@
 				AB0158900000000000000001 /* IBMPlexMono-Medium.ttf in Resources */,
 				AB0158900000000000000000 /* IBMPlexMono-Regular.ttf in Resources */,
 				AB0158900000000000000005 /* IBMPlexMono-ExtraLight.ttf in Resources */,
+				AB0158900000000000000006 /* InriaSerif-Light.ttf in Resources */,
+				AB0158900000000000000007 /* InriaSerif-Bold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
