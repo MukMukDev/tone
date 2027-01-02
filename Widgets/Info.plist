@@ -9,10 +9,15 @@
     </dict>
     <key>UIAppFonts</key>
     <array>
+        <string>IBMPlexMono-ExtraLight.ttf</string>
         <string>IBMPlexMono-Regular.ttf</string>
         <string>IBMPlexMono-Medium.ttf</string>
         <string>IBMPlexMono-SemiBold.ttf</string>
         <string>IBMPlexMono-Bold.ttf</string>
+        <string>InriaSerif-Light.ttf</string>
+        <string>InriaSerif-Bold.ttf</string>
+        <string>Rajdhani-Light.ttf</string>
+        <string>Rajdhani-Bold.ttf</string>
     </array>
 </dict>
 </plist>

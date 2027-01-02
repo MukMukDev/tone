@@ -16,6 +16,8 @@
 		AB0158900000000000000006 /* InriaSerif-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000006 /* InriaSerif-Light.ttf */; };
 		AB0158900000000000000007 /* InriaSerif-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000007 /* InriaSerif-Bold.ttf */; };
 		AB0158900000000000000009 /* style-switch.wav in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000009 /* style-switch.wav */; };
+		AB015890000000000000000A /* Rajdhani-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB015880000000000000000A /* Rajdhani-Light.ttf */; };
+		AB015890000000000000000B /* Rajdhani-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB015880000000000000000B /* Rajdhani-Bold.ttf */; };
 		000000000000000000000016 /* BluetoothManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* BluetoothManager.swift */; };
 		000000000000000000000017 /* Packet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000002 /* Packet.swift */; };
 		000000000000000000000018 /* PhilipsProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* PhilipsProtocol.swift */; };
@@ -37,6 +39,11 @@
 		CD0100000000000000000006 /* IBMPlexMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000001 /* IBMPlexMono-Medium.ttf */; };
 		CD0100000000000000000007 /* IBMPlexMono-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000002 /* IBMPlexMono-SemiBold.ttf */; };
 		CD0100000000000000000008 /* IBMPlexMono-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000003 /* IBMPlexMono-Bold.ttf */; };
+		CD0100000000000000000040 /* IBMPlexMono-ExtraLight.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000005 /* IBMPlexMono-ExtraLight.ttf */; };
+		CD0100000000000000000041 /* InriaSerif-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000006 /* InriaSerif-Light.ttf */; };
+		CD0100000000000000000042 /* InriaSerif-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB0158800000000000000007 /* InriaSerif-Bold.ttf */; };
+		CD0100000000000000000043 /* Rajdhani-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB015880000000000000000A /* Rajdhani-Light.ttf */; };
+		CD0100000000000000000044 /* Rajdhani-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AB015880000000000000000B /* Rajdhani-Bold.ttf */; };
 		CD0100000000000000000009 /* ToneWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CD0100000000000000000015 /* ToneWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -81,6 +88,8 @@
 		AB0158800000000000000006 /* InriaSerif-Light.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fonts/InriaSerif-Light.ttf"; sourceTree = "<group>"; };
 		AB0158800000000000000007 /* InriaSerif-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fonts/InriaSerif-Bold.ttf"; sourceTree = "<group>"; };
 		AB0158800000000000000009 /* style-switch.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/style-switch.wav"; sourceTree = "<group>"; };
+		AB015880000000000000000A /* Rajdhani-Light.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fonts/Rajdhani-Light.ttf"; sourceTree = "<group>"; };
+		AB015880000000000000000B /* Rajdhani-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fonts/Rajdhani-Bold.ttf"; sourceTree = "<group>"; };
 		000000000000000000000001 /* BluetoothManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothManager.swift; sourceTree = "<group>"; };
 		000000000000000000000002 /* Packet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packet.swift; sourceTree = "<group>"; };
 		000000000000000000000003 /* PhilipsProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhilipsProtocol.swift; sourceTree = "<group>"; };
@@ -126,6 +135,8 @@
 				AB0158800000000000000006 /* InriaSerif-Light.ttf */,
 				AB0158800000000000000007 /* InriaSerif-Bold.ttf */,
 				AB0158800000000000000009 /* style-switch.wav */,
+				AB015880000000000000000A /* Rajdhani-Light.ttf */,
+				AB015880000000000000000B /* Rajdhani-Bold.ttf */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -278,6 +289,8 @@
 				AB0158900000000000000006 /* InriaSerif-Light.ttf in Resources */,
 				AB0158900000000000000007 /* InriaSerif-Bold.ttf in Resources */,
 				AB0158900000000000000009 /* style-switch.wav in Resources */,
+				AB015890000000000000000A /* Rajdhani-Light.ttf in Resources */,
+				AB015890000000000000000B /* Rajdhani-Bold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -289,6 +302,11 @@
 				CD0100000000000000000006 /* IBMPlexMono-Medium.ttf in Resources */,
 				CD0100000000000000000007 /* IBMPlexMono-SemiBold.ttf in Resources */,
 				CD0100000000000000000008 /* IBMPlexMono-Bold.ttf in Resources */,
+				CD0100000000000000000040 /* IBMPlexMono-ExtraLight.ttf in Resources */,
+				CD0100000000000000000041 /* InriaSerif-Light.ttf in Resources */,
+				CD0100000000000000000042 /* InriaSerif-Bold.ttf in Resources */,
+				CD0100000000000000000043 /* Rajdhani-Light.ttf in Resources */,
+				CD0100000000000000000044 /* Rajdhani-Bold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

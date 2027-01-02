@@ -10,6 +10,8 @@ struct ToneActivityAttributes: ActivityAttributes {
         var audioFormat: String?
         var bass: Int?
         var treble: Int?
+        var typographyFamily: String = "rajdhani"
+        var soundStyleWeight: String = "light"
     }
 
     var soundbarName: String

@@ -50,7 +50,7 @@ private struct ToneLockScreenWidgetView: View {
                             .strokeBorder(.primary.opacity(0.38), lineWidth: 1.5)
                     }
                     Text("tone")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .font(.custom("Rajdhani-Bold", size: 18))
                         .foregroundStyle(renderingMode == .fullColor ? wordmarkAccent : .primary)
                         .widgetAccentable()
                         .minimumScaleFactor(0.7)
@@ -61,7 +61,7 @@ private struct ToneLockScreenWidgetView: View {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("tone.")
-                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .font(.custom("Rajdhani-Bold", size: 20))
                         Text("Soundbar")
                             .font(.custom("IBMPlexMono-Regular", size: 12))
                             .opacity(0.75)
@@ -74,7 +74,7 @@ private struct ToneLockScreenWidgetView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             default:
                 Text("tone.")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .font(.custom("Rajdhani-Bold", size: 20))
             }
         }
         .containerBackground(.clear, for: .widget)
@@ -109,7 +109,7 @@ struct ToneLiveActivity: Widget {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("tone.")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .font(wordmarkFont(family: context.state.typographyFamily, size: 22))
                         .foregroundStyle(wordmarkAccent)
                     Spacer(minLength: 8)
                     Text(context.attributes.soundbarName)
@@ -120,7 +120,7 @@ struct ToneLiveActivity: Widget {
 
                 HStack(alignment: .center, spacing: 12) {
                     Text(context.state.soundStyle)
-                        .font(.custom("IBMPlexMono-Regular", size: 38))
+                        .font(soundStyleFont(family: context.state.typographyFamily, weight: context.state.soundStyleWeight, size: 38))
                         .foregroundStyle(carbonInk)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
@@ -165,7 +165,7 @@ struct ToneLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("tone.")
-                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .font(wordmarkFont(family: context.state.typographyFamily, size: 18))
                             .foregroundStyle(wordmarkAccent)
                         Text(context.attributes.soundbarName)
                             .font(.custom("IBMPlexMono-Regular", size: 11))
@@ -191,7 +191,7 @@ struct ToneLiveActivity: Widget {
                     HStack(alignment: .center) {
                         HStack(spacing: 8) {
                             Text(context.state.soundStyle)
-                                .font(.custom("IBMPlexMono-Regular", size: 22))
+                                .font(soundStyleFont(family: context.state.typographyFamily, weight: context.state.soundStyleWeight, size: 22))
                                 .foregroundStyle(carbonInk)
                             autoVolumeBadge(mode: context.state.autoVolumeMode, tint: carbonInk, muted: carbonMuted)
                         }
@@ -206,7 +206,7 @@ struct ToneLiveActivity: Widget {
                 }
             } compactLeading: {
                 Text("tone.")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(wordmarkFont(family: context.state.typographyFamily, size: 13))
                     .foregroundStyle(wordmarkAccent)
             } compactTrailing: {
                 HStack(spacing: 4) {
@@ -227,11 +227,38 @@ struct ToneLiveActivity: Widget {
                         .foregroundStyle(carbonInk)
                 } else {
                     Text("t.")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(wordmarkFont(family: context.state.typographyFamily, size: 13))
                         .foregroundStyle(wordmarkAccent)
                 }
             }
             .widgetURL(URL(string: "tone://open"))
+        }
+    }
+
+    private func wordmarkFont(family: String, size: CGFloat) -> Font {
+        switch family {
+        case "mono":
+            .custom("IBMPlexMono-Bold", size: size * 0.92)
+        case "rounded":
+            .system(size: size, weight: .bold, design: .rounded)
+        case "inriaSerif":
+            .custom("InriaSerif-Bold", size: size * 1.04)
+        default: // "rajdhani"
+            .custom("Rajdhani-Bold", size: size * 1.08)
+        }
+    }
+
+    private func soundStyleFont(family: String, weight: String, size: CGFloat) -> Font {
+        let isBold = weight == "bold"
+        switch family {
+        case "mono":
+            return .custom(isBold ? "IBMPlexMono-Bold" : "IBMPlexMono-ExtraLight", size: size)
+        case "rounded":
+            return .system(size: size, weight: isBold ? .bold : .thin, design: .rounded)
+        case "inriaSerif":
+            return .custom(isBold ? "InriaSerif-Bold" : "InriaSerif-Light", size: size * 1.04)
+        default: // "rajdhani"
+            return .custom(isBold ? "Rajdhani-Bold" : "Rajdhani-Light", size: size * 1.08)
         }
     }
 

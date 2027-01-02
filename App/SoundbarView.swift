@@ -222,7 +222,7 @@ struct SoundbarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("tone.theme") private var theme = Theme.system
     @AppStorage("tone.waveformStyle") private var waveformStyle = WaveformStyle.dots
-    @AppStorage("tone.typographyFamily") private var typographyFamily = TypographyFamily.mono
+    @AppStorage("tone.typographyFamily") private var typographyFamily = TypographyFamily.rajdhani
     @AppStorage("tone.soundStyleWeight") private var soundStyleWeight = SoundStyleWeight.light
     @AppStorage("tone.nightSchedule.enabled") private var nightScheduleEnabled = false
     @AppStorage("tone.nightSchedule.start") private var nightScheduleStart = 22 * 60
@@ -301,6 +301,8 @@ struct SoundbarView: View {
         .onChange(of: model.state) { _, _ in syncLiveActivity() }
         .onChange(of: model.currentDevice?.name) { _, _ in syncLiveActivity() }
         .onChange(of: liveActivityEnabled) { _, _ in syncLiveActivity() }
+        .onChange(of: typographyFamily) { _, _ in syncLiveActivity() }
+        .onChange(of: soundStyleWeight) { _, _ in syncLiveActivity() }
     }
 
     private func syncLiveActivity() {
@@ -308,7 +310,9 @@ struct SoundbarView: View {
             enabled: liveActivityEnabled,
             isReady: isReadyForDisplay,
             soundbarName: model.currentDevice?.name ?? "Soundbar",
-            state: model.state
+            state: model.state,
+            typographyFamily: typographyFamily.rawValue,
+            soundStyleWeight: soundStyleWeight.rawValue
         )
     }
 
@@ -1703,7 +1707,7 @@ private enum SoundStyleWeight: String, CaseIterable {
 }
 
 private enum TypographyFamily: String, CaseIterable {
-    case mono, rounded, inriaSerif
+    case rajdhani, mono, rounded, inriaSerif
 
     func wordmarkFont(size: CGFloat) -> Font {
         switch self {
@@ -1713,6 +1717,8 @@ private enum TypographyFamily: String, CaseIterable {
             .system(size: size, weight: .bold, design: .rounded)
         case .inriaSerif:
             .custom("InriaSerif-Bold", size: size * 1.04)
+        case .rajdhani:
+            .custom("Rajdhani-Bold", size: size * 1.08)
         }
     }
 
@@ -1730,6 +1736,10 @@ private enum TypographyFamily: String, CaseIterable {
             .custom("InriaSerif-Light", fixedSize: size * 1.04)
         case (.inriaSerif, .bold):
             .custom("InriaSerif-Bold", fixedSize: size * 1.04)
+        case (.rajdhani, .light):
+            .custom("Rajdhani-Light", fixedSize: size * 1.08)
+        case (.rajdhani, .bold):
+            .custom("Rajdhani-Bold", fixedSize: size * 1.08)
         }
     }
 

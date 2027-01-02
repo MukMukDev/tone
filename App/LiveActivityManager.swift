@@ -20,7 +20,9 @@ enum LiveActivityManager {
         enabled: Bool,
         isReady: Bool,
         soundbarName: String,
-        state: SoundbarState
+        state: SoundbarState,
+        typographyFamily: String,
+        soundStyleWeight: String
     ) {
         guard #available(iOS 16.2, *) else { return }
         guard enabled else {
@@ -66,7 +68,9 @@ enum LiveActivityManager {
             source: sourceName,
             audioFormat: state.audioFormatLabel,
             bass: state.bass,
-            treble: state.treble
+            treble: state.treble,
+            typographyFamily: typographyFamily,
+            soundStyleWeight: soundStyleWeight
         )
 
         let existing = Activity<ToneActivityAttributes>.activities
@@ -169,7 +173,7 @@ enum LiveActivityManager {
         #endif
     }
     #else
-    static func sync(enabled: Bool, isReady: Bool, soundbarName: String, state: SoundbarState) {}
+    static func sync(enabled: Bool, isReady: Bool, soundbarName: String, state: SoundbarState, typographyFamily: String, soundStyleWeight: String) {}
     static func handleDisconnect(immediate: Bool) {}
     static func endAll() {}
     #endif

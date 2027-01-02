@@ -37,7 +37,14 @@ final class BluetoothManager: NSObject, SoundbarTransport {
         retry = nil
         guard central.state == .poweredOn else { return }
         if let current, current.identifier != id {
-            cancelCurrent(nextState: .connecting)
+            if current.state == .disconnected {
+                self.current = nil
+                self.channel = nil
+                self.closing = false
+                connectOrScan()
+            } else {
+                cancelCurrent(nextState: .connecting)
+            }
         } else {
             connectOrScan()
         }
@@ -140,16 +147,27 @@ extension BluetoothManager: CBCentralManagerDelegate {
             return
         }
         known[peripheral.identifier] = peripheral
-        selected = peripheral.identifier
-        current = peripheral
-        peripheral.delegate = self
-        if peripheral.state != .connected {
+        if peripheral.state == .connected {
+            selected = peripheral.identifier
+            current = peripheral
+            peripheral.delegate = self
+        } else {
             Task { @MainActor in LiveActivityManager.endAll() }
         }
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         if central.state == .poweredOn {
+            if let current, current.state == .connected, channel == nil {
+                onConnection?(.subscribing)
+                current.discoverServices([service])
+                return
+            }
+            if let current, current.state != .connected {
+                self.current = nil
+                self.channel = nil
+                self.closing = false
+            }
             connectOrScan()
             return
         }
